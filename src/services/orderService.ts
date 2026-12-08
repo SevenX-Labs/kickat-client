@@ -76,6 +76,40 @@ export interface Order {
   trackingNumber?: string;
   courierPartner?: string;
   returnEligibilityDate?: string;
+  returnable?: boolean;
+  returnWindowDays?: number;
+  returnEligibleUntil?: string | null;
+  returnBlockedReason?: string | null;
+  returns?: Array<{
+    id: string;
+    status: string;
+    returnAwb?: string | null;
+    courierPartner?: string | null;
+    pickupScheduledDate?: string | null;
+    qcStatus?: string | null;
+    qcNotes?: string | null;
+    qcCompletedAt?: string | null;
+    refundAmount?: number | null;
+    transactionReference?: string | null;
+    refundedAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
+    items?: any[];
+  }>;
+  refundAudits?: Array<{
+    id: string;
+    amount: number;
+    currency: string;
+    refundMethod: string;
+    status: string;
+    provider: string;
+    providerRefundId?: string | null;
+    transactionReference?: string | null;
+    initiatedAt: string;
+    completedAt?: string | null;
+    failedAt?: string | null;
+    failureReason?: string | null;
+  }>;
   /**
    * Backend-computed: whether this order may still be cancelled. Accounts for
    * order status, courier AWB and provider shipment id. The client must not
@@ -348,7 +382,18 @@ export const orderService = {
    */
   async getOrderRefundHistory(id: string) {
     const cleanId = id.trim();
-    return api<{ success: boolean; audits?: any[]; totalRefunded?: number }>(`/orders/${cleanId}/refunds`);
+    return api<{
+      success: boolean;
+      data?: any[];
+      audits?: any[];
+      summary?: {
+        totalRefundable?: number;
+        totalRefunded?: number;
+        pendingRefund?: number;
+        failedRefund?: number;
+      };
+      totalRefunded?: number;
+    }>(`/orders/${cleanId}/refunds`);
   },
 
   /**

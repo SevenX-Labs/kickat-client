@@ -144,7 +144,7 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
 
         const res = await returnsService.createReturn(orderId, payload);
         if (res && res.success) {
-          setCreatedReturnId(res.return?.id || null);
+          setCreatedReturnId((res as any).returnId || res.return?.id || null);
           setStep(3);
         } else {
           alert(res?.message || 'Failed to submit return request.');
@@ -185,6 +185,8 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
   }
 
   const isDelivered = (order.orderStatus || order.status || '').toUpperCase() === 'DELIVERED';
+  const isReturnEligible = order.returnable !== false;
+  const returnWindowDays = order.returnWindowDays ?? 7;
 
   if (!isDelivered) {
     return (
@@ -199,6 +201,31 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
           <Link href={`/orders/${orderId}`} style={{ display: 'inline-block', padding: '0.75rem 1.5rem', background: '#111', color: 'white', borderRadius: '12px', textDecoration: 'none', fontWeight: 600 }}>
             View Order Tracking
           </Link>
+        </div>
+      </main>
+    );
+  }
+
+  if (!isReturnEligible) {
+    const existingReturnId = Array.isArray(order.returns) && order.returns.length > 0 ? order.returns[0]?.id : null;
+    return (
+      <main className={styles.main}>
+        <div className={styles.container} style={{ padding: '3rem', textAlign: 'center' }}>
+          <AlertCircle size={40} color="#dc2626" style={{ margin: '0 auto 1rem' }} />
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem' }}>Return Window Unavailable</h2>
+          <p style={{ color: '#666', marginBottom: '1.5rem', lineHeight: 1.5 }}>
+            {order.returnBlockedReason || `Returns must be requested within ${returnWindowDays} days of delivery.`}
+          </p>
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            {existingReturnId && (
+              <Link href={`/returns/${existingReturnId}`} style={{ display: 'inline-block', padding: '0.75rem 1.5rem', background: '#E7A03B', color: 'white', borderRadius: '12px', textDecoration: 'none', fontWeight: 600 }}>
+                Track Existing Return
+              </Link>
+            )}
+            <Link href={`/orders/${orderId}`} style={{ display: 'inline-block', padding: '0.75rem 1.5rem', background: '#111', color: 'white', borderRadius: '12px', textDecoration: 'none', fontWeight: 600 }}>
+              Back to Order
+            </Link>
+          </div>
         </div>
       </main>
     );

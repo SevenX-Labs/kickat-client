@@ -101,10 +101,13 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
   }
 
   const status = (returnRecord.status || 'INITIATED').toUpperCase();
-  const isRejected = status === 'REJECTED';
-  const isRefunded = status === 'REFUNDED';
-  const isPickedUp = status === 'PICKED_UP' || isRefunded;
-  const isPickupScheduled = status === 'PICKUP_SCHEDULED' || isPickedUp;
+  const qcStatus = (returnRecord.qcStatus || '').toUpperCase();
+  const isRejected = status === 'REJECTED' || status === 'RETURN_REJECTED' || qcStatus === 'FAILED';
+  const isRefunded = status === 'REFUNDED' || status === 'COD_REFUNDED';
+  const isRefundInitiated = status === 'REFUND_INITIATED' || status === 'COD_REFUND_PENDING' || isRefunded;
+  const isReceived = status === 'RETURN_RECEIVED' || isRefundInitiated || isRejected;
+  const isPickedUp = status === 'PICKED_UP' || status === 'IN_TRANSIT' || isReceived;
+  const isPickupScheduled = status === 'PICKUP_SCHEDULED' || Boolean(returnRecord.returnAwb) || isPickedUp;
   const isApproved = status === 'APPROVED' || isPickupScheduled;
 
   const formattedDate = new Date(returnRecord.createdAt).toLocaleDateString('en-IN', {
@@ -139,9 +142,17 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
                 <span className={`${styles.statusBadge} ${styles.statusCompleted}`} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem' }}>
                   <CheckCircle2 size={16} /> Refund Completed
                 </span>
+              ) : isRefundInitiated ? (
+                <span className={styles.statusBadge} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem', background: 'rgba(126, 34, 206, 0.1)', color: '#7e22ce' }}>
+                  <CreditCard size={16} /> {status === 'COD_REFUND_PENDING' ? 'QC Passed • COD Refund Queued' : 'QC Passed • Refund Initiated'}
+                </span>
               ) : isRejected ? (
                 <span className={styles.statusBadge} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem', background: 'rgba(239, 68, 68, 0.1)', color: '#dc2626' }}>
-                  <XCircle size={16} /> Request Declined
+                  <XCircle size={16} /> Return Rejected (QC Failed)
+                </span>
+              ) : isReceived ? (
+                <span className={styles.statusBadge} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem', background: 'rgba(245, 158, 11, 0.12)', color: '#b45309' }}>
+                  <ShieldCheck size={16} /> Received at Warehouse • QC Pending
                 </span>
               ) : isPickedUp ? (
                 <span className={styles.statusBadge} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem', background: 'rgba(99, 102, 241, 0.1)', color: '#4f46e5' }}>
@@ -153,7 +164,7 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
                 </span>
               ) : (
                 <span className={`${styles.statusBadge} ${styles.statusProcessing}`} style={{ fontSize: '0.95rem', padding: '0.5rem 1rem' }}>
-                  <Clock size={16} /> Return Under Review
+                  <Clock size={16} /> Return Requested
                 </span>
               )}
             </div>
@@ -221,42 +232,61 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
                 </div>
 
                 {/* Step 2 */}
-                <div className={`${styles.timelineStep} ${isApproved ? styles.completed : status === 'INITIATED' ? styles.active : ''}`}>
-                  <div className={styles.timelineDot}>{isApproved ? '✓' : ''}</div>
-                  <div className={styles.timelineTitle}>Request Review & Approval</div>
+                <div className={`${styles.timelineStep} ${isPickupScheduled ? styles.completed : status === 'INITIATED' ? styles.active : ''}`}>
+                  <div className={styles.timelineDot}>{isPickupScheduled ? '✓' : ''}</div>
+                  <div className={styles.timelineTitle}>Reverse Pickup Scheduled</div>
                   <div className={styles.timelineDesc}>
-                    {isApproved ? 'Return request has been verified and approved.' : 'Our team is reviewing the return eligibility.'}
+                    {returnRecord.returnAwb
+                      ? `Courier: ${returnRecord.courierPartner || 'Ekart'} • Return AWB: ${returnRecord.returnAwb}`
+                      : isPickupScheduled
+                      ? 'Courier pickup scheduled from your delivery address.'
+                      : 'Reverse pickup will be scheduled shortly.'}
                   </div>
                 </div>
 
                 {/* Step 3 */}
-                <div className={`${styles.timelineStep} ${isPickedUp ? styles.completed : isPickupScheduled ? styles.active : ''}`}>
-                  <div className={styles.timelineDot}>{isPickedUp ? '✓' : ''}</div>
-                  <div className={styles.timelineTitle}>Pickup & In-Transit</div>
+                <div className={`${styles.timelineStep} ${isReceived ? styles.completed : isPickedUp ? styles.active : ''}`}>
+                  <div className={styles.timelineDot}>{isReceived ? '✓' : ''}</div>
+                  <div className={styles.timelineTitle}>Received at Warehouse</div>
                   <div className={styles.timelineDesc}>
-                    {isPickedUp
-                      ? 'Item picked up and in-transit to warehouse facility.'
-                      : isPickupScheduled
-                      ? 'Courier pickup scheduled from your delivery address.'
-                      : 'Courier assignment pending approval.'}
+                    {isReceived
+                      ? 'Returned package received at our warehouse for Quality Check.'
+                      : 'Waiting for item pickup and transit to warehouse.'}
                   </div>
                 </div>
 
                 {/* Step 4 */}
-                <div className={`${styles.timelineStep} ${isRefunded ? styles.completed : isPickedUp ? styles.active : ''}`}>
-                  <div className={styles.timelineDot}>{isRefunded ? '✓' : ''}</div>
-                  <div className={styles.timelineTitle}>Quality Check & Refund</div>
+                <div className={`${styles.timelineStep} ${isRefundInitiated || isRejected ? styles.completed : isReceived ? styles.active : ''}`}>
+                  <div className={styles.timelineDot}>{isRejected ? '✕' : isRefundInitiated ? '✓' : ''}</div>
+                  <div className={styles.timelineTitle}>Quality Check (QC) & Refund Initiated</div>
                   <div className={styles.timelineDesc}>
-                    {isRefunded
-                      ? 'Item verified at warehouse. Refund successfully processed!'
-                      : 'Quality verification upon warehouse arrival, followed by refund initiation.'}
+                    {isRejected
+                      ? `QC Failed${returnRecord.qcNotes ? `: ${returnRecord.qcNotes}` : ' — item did not pass inspection.'}`
+                      : isRefundInitiated
+                      ? `QC Passed${returnRecord.qcNotes ? ` (${returnRecord.qcNotes})` : ''}. ${status === 'COD_REFUND_PENDING' ? 'COD refund queued for payout.' : 'Refund initiated to your payment method.'}`
+                      : 'Quality verification upon warehouse arrival, followed by automatic refund initiation.'}
                   </div>
-                  {isRefunded && (
-                    <div className={styles.timelineDate} style={{ color: '#2e7d32', fontWeight: 600 }}>
-                      Refund Processed
-                    </div>
-                  )}
                 </div>
+
+                {/* Step 5 */}
+                {!isRejected && (
+                  <div className={`${styles.timelineStep} ${isRefunded ? styles.completed : isRefundInitiated ? styles.active : ''}`}>
+                    <div className={styles.timelineDot}>{isRefunded ? '✓' : ''}</div>
+                    <div className={styles.timelineTitle}>Payment Received (Refund Completed)</div>
+                    <div className={styles.timelineDesc}>
+                      {isRefunded
+                        ? `Refund completed${returnRecord.transactionReference ? ` • Reference: ${returnRecord.transactionReference}` : ''}.`
+                        : 'Pending gateway / bank settlement (typically 3–5 business days).'}
+                    </div>
+                    {isRefunded && (
+                      <div className={styles.timelineDate} style={{ color: '#2e7d32', fontWeight: 600 }}>
+                        {returnRecord.refundedAt
+                          ? `Completed on ${new Date(returnRecord.refundedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                          : 'Refund Processed'}
+                      </div>
+                    )}
+                  </div>
+                )}
 
               </div>
             </div>

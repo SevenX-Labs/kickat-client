@@ -22,6 +22,7 @@ export interface PublicDeliverySettings {
   extraFeeName?: string | null;
   extraFeeAmount?: number;
   isExtraFeeCompulsory?: boolean;
+  returnWindowDays?: number;
 }
 
 export interface PublicGeneralSettings {

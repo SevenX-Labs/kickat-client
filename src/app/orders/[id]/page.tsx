@@ -65,12 +65,283 @@ function getTimelineIcon(stage: string, isCancelled: boolean) {
       return <PackageCheck size={14} strokeWidth={2.5} />;
     case 'CANCELLED':
       return <XCircle size={14} strokeWidth={2.5} />;
+    case 'SHIPMENT_CANCELLED':
+    case 'PICKUP_SCHEDULED':
+      return <Truck size={14} strokeWidth={2.5} />;
+    case 'RETURN_REQUESTED':
+    case 'RETURN_RECEIVED':
     case 'RTO_INITIATED':
     case 'RTO_DELIVERED':
       return <RotateCcw size={14} strokeWidth={2.5} />;
+    case 'QC_PENDING':
+    case 'QC_PASSED':
+    case 'QC_FAILED':
+    case 'REFUND_INITIATED':
+    case 'REFUND_COMPLETED':
+    case 'REFUND_FAILED':
+    case 'NO_REFUND_REQUIRED':
+      return <CreditCard size={14} strokeWidth={2.5} />;
     default:
       return <Package size={14} strokeWidth={2.5} />;
   }
+}
+
+function buildLifecycleTimeline(order: any, tracking: any, refundAudits: any[] = []) {
+  const orderStatus = (order?.orderStatus || order?.status || 'PLACED').toUpperCase();
+  const isCancelled = orderStatus === 'CANCELLED';
+  const latestReturn = Array.isArray(order?.returns) && order.returns.length > 0 ? order.returns[0] : null;
+  const isReturned =
+    orderStatus === 'RETURN_INITIATED' ||
+    orderStatus === 'RETURNED' ||
+    Boolean(latestReturn);
+  const isCod = String(order?.paymentMethod || '').toUpperCase() === 'COD';
+  const payStatus = String(order?.paymentStatus || '').toUpperCase();
+
+  const latestAudit =
+    (Array.isArray(refundAudits) && refundAudits.length > 0 ? refundAudits[0] : null) ||
+    (Array.isArray(order?.refundAudits) && order.refundAudits.length > 0 ? order.refundAudits[0] : null);
+
+  if (isCancelled) {
+    const baseSteps = Array.isArray(tracking?.timeline) && tracking.timeline.length > 0
+      ? tracking.timeline.map((s: any) => ({ ...s, isCurrent: false }))
+      : [
+          {
+            stage: 'ORDER_PLACED',
+            title: 'Order Placed & Confirmed',
+            location: null,
+            timestamp: order?.createdAt || null,
+            isCompleted: true,
+            isCurrent: false,
+            description: isCod ? 'Order placed with Cash on Delivery.' : 'Order placed and payment verified.',
+          },
+          {
+            stage: 'CANCELLED',
+            title: 'Order Cancelled',
+            location: null,
+            timestamp: order?.cancelledAt || null,
+            isCompleted: true,
+            isCurrent: false,
+            description: order?.cancelReason ? `Reason: ${order.cancelReason}` : 'Order was cancelled.',
+          },
+        ];
+
+    const hadShipment = Boolean(order?.trackingNumber || order?.shiprocketShipmentId);
+    const courierName = tracking?.courierPartner || order?.courierPartner || 'Ekart';
+
+    const steps: any[] = [
+      ...baseSteps,
+      {
+        stage: 'SHIPMENT_CANCELLED',
+        title: hadShipment ? 'Courier Pickup Cancelled' : 'Cancelled Before Pickup',
+        location: null,
+        timestamp: order?.cancelledAt || null,
+        isCompleted: true,
+        isCurrent: false,
+        description: hadShipment
+          ? `Pickup request cancelled with ${courierName}${order?.trackingNumber ? ` (AWB: ${order.trackingNumber})` : ''}.`
+          : 'Order was cancelled before courier handover.',
+      },
+    ];
+
+    const hasCapturedOrRefund =
+      Boolean(latestAudit) ||
+      payStatus === 'REFUND_INITIATED' ||
+      payStatus === 'REFUNDED' ||
+      (!isCod && payStatus === 'COMPLETED');
+
+    if (hasCapturedOrRefund) {
+      const auditStatus = String(latestAudit?.status || '').toUpperCase();
+      const isRefundDone =
+        auditStatus === 'REFUNDED' ||
+        auditStatus === 'COD_REFUNDED' ||
+        payStatus === 'REFUNDED';
+      const isRefundFailed = auditStatus === 'FAILED';
+      const isRefundInitiated =
+        isRefundDone ||
+        auditStatus === 'REFUND_INITIATED' ||
+        payStatus === 'REFUND_INITIATED';
+
+      const refundAmt = latestAudit?.amount ?? order?.grandTotal ?? 0;
+      const refundRef = latestAudit?.providerRefundId || latestAudit?.transactionReference;
+
+      steps.push({
+        stage: 'REFUND_INITIATED',
+        title: 'Refund Initiated',
+        location: null,
+        timestamp: latestAudit?.initiatedAt || order?.cancelledAt || null,
+        isCompleted: isRefundInitiated,
+        isCurrent: !isRefundDone && !isRefundFailed,
+        description: isRefundInitiated
+          ? `Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} initiated to ${isCod ? 'bank/UPI' : 'original payment method'}${refundRef ? ` (Ref: ${refundRef})` : ''}.`
+          : isRefundFailed
+          ? `Automatic refund attempt failed${latestAudit?.failureReason ? `: ${latestAudit.failureReason}` : ''}. Our team is reviewing.`
+          : `Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} queued for processing.`,
+      });
+
+      steps.push({
+        stage: isRefundFailed ? 'REFUND_FAILED' : 'REFUND_COMPLETED',
+        title: isRefundDone
+          ? 'Payment Received (Refund Completed)'
+          : isRefundFailed
+          ? 'Refund Requires Manual Review'
+          : 'Payment Credited to Account',
+        location: null,
+        timestamp: isRefundDone ? (latestAudit?.completedAt || order?.updatedAt || null) : null,
+        isCompleted: isRefundDone,
+        isCurrent: isRefundDone || isRefundFailed,
+        description: isRefundDone
+          ? `₹${Number(refundAmt).toLocaleString('en-IN')} credited${refundRef ? ` • Reference ID: ${refundRef}` : ''}.`
+          : isRefundFailed
+          ? 'Our support team will process your refund manually and notify you.'
+          : 'Usually settles within 3–5 business days via Razorpay / bank.',
+      });
+    } else {
+      steps.push({
+        stage: 'NO_REFUND_REQUIRED',
+        title: 'No Payment Refund Needed',
+        location: null,
+        timestamp: order?.cancelledAt || null,
+        isCompleted: true,
+        isCurrent: true,
+        description: isCod
+          ? 'Cash on Delivery order cancelled — no amount was charged.'
+          : 'Payment was not captured — no refund required.',
+      });
+    }
+
+    return steps;
+  }
+
+  if (isReturned && latestReturn) {
+    const retStatus = String(latestReturn.status || 'INITIATED').toUpperCase();
+    const qcStatus = String(latestReturn.qcStatus || '').toUpperCase();
+    const isRejected = retStatus === 'RETURN_REJECTED' || qcStatus === 'FAILED';
+    const isReceivedOrBeyond = [
+      'RETURN_RECEIVED',
+      'COD_REFUND_PENDING',
+      'COD_REFUNDED',
+      'REFUND_INITIATED',
+      'REFUNDED',
+      'RETURN_REJECTED',
+    ].includes(retStatus);
+    const isPickupDone = Boolean(latestReturn.returnAwb || latestReturn.pickupScheduledDate) || isReceivedOrBeyond || retStatus === 'PICKUP_SCHEDULED' || retStatus === 'PICKED_UP';
+    const isQcDone = qcStatus === 'PASSED' || qcStatus === 'FAILED';
+
+    const auditStatus = String(latestAudit?.status || '').toUpperCase();
+    const isRefundDone =
+      retStatus === 'REFUNDED' ||
+      retStatus === 'COD_REFUNDED' ||
+      auditStatus === 'REFUNDED' ||
+      auditStatus === 'COD_REFUNDED' ||
+      payStatus === 'REFUNDED';
+    const isRefundInitiated =
+      isRefundDone ||
+      retStatus === 'REFUND_INITIATED' ||
+      retStatus === 'COD_REFUND_PENDING' ||
+      auditStatus === 'REFUND_INITIATED' ||
+      payStatus === 'REFUND_INITIATED';
+
+    const refundAmt = latestAudit?.amount ?? latestReturn.refundAmount ?? order?.grandTotal ?? 0;
+    const refundRef =
+      latestAudit?.providerRefundId ||
+      latestAudit?.transactionReference ||
+      latestReturn.transactionReference;
+
+    const steps: any[] = [
+      {
+        stage: 'ORDER_PLACED',
+        title: 'Order Delivered',
+        location: null,
+        timestamp: order?.deliveryDate || order?.createdAt || null,
+        isCompleted: true,
+        isCurrent: false,
+        description: 'Order was delivered to your address.',
+      },
+      {
+        stage: 'RETURN_REQUESTED',
+        title: 'Return Requested',
+        location: null,
+        timestamp: latestReturn.createdAt || null,
+        isCompleted: true,
+        isCurrent: !isPickupDone,
+        description: 'Your return request was submitted.',
+      },
+      {
+        stage: 'PICKUP_SCHEDULED',
+        title: latestReturn.returnAwb ? 'Pickup Scheduled / Picked Up' : 'Reverse Pickup Pending',
+        location: null,
+        timestamp: latestReturn.pickupScheduledDate || null,
+        isCompleted: isPickupDone,
+        isCurrent: isPickupDone && !isReceivedOrBeyond,
+        description: latestReturn.returnAwb
+          ? `Courier: ${latestReturn.courierPartner || 'Ekart'} • Return AWB: ${latestReturn.returnAwb}`
+          : 'Courier pickup will be scheduled shortly.',
+      },
+      {
+        stage: 'RETURN_RECEIVED',
+        title: 'Received at Warehouse',
+        location: null,
+        timestamp: null,
+        isCompleted: isReceivedOrBeyond,
+        isCurrent: retStatus === 'RETURN_RECEIVED' && !isQcDone,
+        description: isReceivedOrBeyond
+          ? 'Returned package reached our warehouse for inspection.'
+          : 'Waiting for returned package to reach warehouse.',
+      },
+      {
+        stage: qcStatus === 'FAILED' ? 'QC_FAILED' : qcStatus === 'PASSED' ? 'QC_PASSED' : 'QC_PENDING',
+        title:
+          qcStatus === 'PASSED'
+            ? 'Quality Check (QC) Passed'
+            : qcStatus === 'FAILED'
+            ? 'Quality Check (QC) Failed'
+            : 'Quality Check (QC)',
+        location: null,
+        timestamp: latestReturn.qcCompletedAt || null,
+        isCompleted: isQcDone,
+        isCurrent: isRejected || (isReceivedOrBeyond && !isQcDone),
+        description: latestReturn.qcNotes
+          ? latestReturn.qcNotes
+          : qcStatus === 'PASSED'
+          ? 'Item passed quality inspection.'
+          : qcStatus === 'FAILED'
+          ? 'Item did not pass quality inspection — return rejected.'
+          : 'Warehouse team will inspect item condition upon receipt.',
+      },
+    ];
+
+    if (!isRejected) {
+      steps.push({
+        stage: 'REFUND_INITIATED',
+        title: isCod && retStatus === 'COD_REFUND_PENDING' ? 'COD Refund Pending Payout' : 'Refund Initiated',
+        location: null,
+        timestamp: latestAudit?.initiatedAt || latestReturn.qcCompletedAt || null,
+        isCompleted: isRefundInitiated,
+        isCurrent: isRefundInitiated && !isRefundDone,
+        description: isRefundInitiated
+          ? isCod && retStatus === 'COD_REFUND_PENDING'
+            ? `QC passed. COD refund of ₹${Number(refundAmt).toLocaleString('en-IN')} is queued for manual transfer.`
+            : `Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} initiated${refundRef ? ` (Ref: ${refundRef})` : ''}.`
+          : 'Refund will initiate automatically once QC passes.',
+      });
+
+      steps.push({
+        stage: 'REFUND_COMPLETED',
+        title: 'Payment Received (Refund Completed)',
+        location: null,
+        timestamp: isRefundDone ? (latestAudit?.completedAt || latestReturn.refundedAt || null) : null,
+        isCompleted: isRefundDone,
+        isCurrent: isRefundDone,
+        description: isRefundDone
+          ? `₹${Number(refundAmt).toLocaleString('en-IN')} refunded${refundRef ? ` • Reference ID: ${refundRef}` : ''}.`
+          : 'Credited once bank/Razorpay settlement completes.',
+      });
+    }
+
+    return steps;
+  }
+
+  return getCustomerTimeline(order, tracking);
 }
 
 // The server builds the timeline from real courier scan events (or, before the
@@ -199,6 +470,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
 
   const [order, setOrder] = useState<any | null>(null);
   const [tracking, setTracking] = useState<any | null>(null);
+  const [refundAudits, setRefundAudits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -299,14 +571,19 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
         setError('Order details could not be retrieved.');
       }
 
-      // Fetch tracking info in parallel (graceful if unavailable)
-      try {
-        const trackRes = await orderService.getOrderTracking(orderId);
-        if (trackRes.success) {
-          setTracking(trackRes.tracking || trackRes);
+      // Fetch tracking info & refund history in parallel (graceful if unavailable)
+      const [trackRes, refundRes] = await Promise.allSettled([
+        orderService.getOrderTracking(orderId),
+        orderService.getOrderRefundHistory(orderId),
+      ]);
+      if (trackRes.status === 'fulfilled' && trackRes.value?.success) {
+        setTracking(trackRes.value.tracking || trackRes.value);
+      }
+      if (refundRes.status === 'fulfilled' && refundRes.value?.success) {
+        const list = refundRes.value.data || refundRes.value.audits;
+        if (Array.isArray(list)) {
+          setRefundAudits(list);
         }
-      } catch {
-        // Tracking optional
       }
     } catch (err: any) {
       console.error('Failed to load order:', err);
@@ -562,7 +839,10 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
 
   const statusConfig = getStatusConfig(orderStatusUpper);
   const items: any[] = Array.isArray(order.items) ? order.items : [];
-  const timelineItems = getCustomerTimeline(order, tracking);
+  const timelineItems = buildLifecycleTimeline(order, tracking, refundAudits);
+  const latestReturn = Array.isArray(order.returns) && order.returns.length > 0 ? order.returns[0] : null;
+  const isReturnAllowed = order.returnable !== undefined ? Boolean(order.returnable) : isDelivered && !latestReturn;
+  const returnWindowDays = order.returnWindowDays ?? 7;
   const fullOrderNumber = String(order.orderNumber || order.id || orderId);
   const fullAwb = String(tracking?.awbNumber || tracking?.trackingNumber || order.trackingNumber || '');
   const addressLines = formatFullAddress(order.address);
@@ -820,16 +1100,37 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                     {/* Product Actions (Review / Return) */}
                     {isDelivered && (
                       <div className={styles.itemActions}>
-                        <Link href={`/orders/${order.id}/return`} className={styles.itemActionBtn}>
-                          <RotateCcw size={13} />
-                          <span>Return / Replace</span>
-                        </Link>
+                        {isReturnAllowed ? (
+                          <Link href={`/orders/${order.id}/return`} className={styles.itemActionBtn}>
+                            <RotateCcw size={13} />
+                            <span>Return / Replace</span>
+                          </Link>
+                        ) : latestReturn?.id ? (
+                          <Link href={`/returns/${latestReturn.id}`} className={styles.itemActionBtn}>
+                            <RotateCcw size={13} />
+                            <span>View Return Status</span>
+                          </Link>
+                        ) : order.returnBlockedReason ? (
+                          <span style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                            {order.returnBlockedReason}
+                          </span>
+                        ) : null}
                         {item.productSlug && (
                           <Link href={`/product/${item.productSlug}#reviews`} className={styles.itemActionBtn}>
                             <Sparkles size={13} />
                             <span>Write Review</span>
                           </Link>
                         )}
+                      </div>
+                    )}
+                    {isDelivered && isReturnAllowed && order.returnEligibleUntil && (
+                      <div style={{ fontSize: '0.76rem', color: '#6b7280', marginTop: '4px' }}>
+                        Eligible for {returnWindowDays}-day return until{' '}
+                        {new Date(order.returnEligibleUntil).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
                       </div>
                     )}
                   </div>
@@ -854,12 +1155,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           </div>
         </section>
 
-        {/* 3. TRACKING HISTORY CARD */}
+        {/* 3. TRACKING & LIFECYCLE HISTORY CARD */}
         <section className={styles.sectionCard}>
           <div className={styles.sectionHeader}>
             <div className={styles.sectionTitleGroup}>
               <Clock size={18} className={styles.sectionTitleIcon} />
-              <h2 className={styles.sectionTitle}>Tracking History</h2>
+              <h2 className={styles.sectionTitle}>
+                {isCancelled
+                  ? 'Cancellation & Refund Flow'
+                  : isReturned
+                  ? 'Return, QC & Refund Flow'
+                  : 'Tracking History'}
+              </h2>
               <span className={`${styles.trackingStatusChip} ${
                 isCancelled ? styles.trackingChipCancelled
                 : isDelivered ? styles.trackingChipDelivered
@@ -869,10 +1176,17 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 <span>{statusConfig.label}</span>
               </span>
             </div>
-            <Link href={`/orders/${order.id}/tracking`} className={styles.topBtnSecondary} style={{ minHeight: 36, padding: '0 12px', fontSize: '0.82rem' }}>
-              <ExternalLink size={13} />
-              <span>Full Tracking</span>
-            </Link>
+            {latestReturn?.id ? (
+              <Link href={`/returns/${latestReturn.id}`} className={styles.topBtnSecondary} style={{ minHeight: 36, padding: '0 12px', fontSize: '0.82rem' }}>
+                <ExternalLink size={13} />
+                <span>Return Details</span>
+              </Link>
+            ) : (
+              <Link href={`/orders/${order.id}/tracking`} className={styles.topBtnSecondary} style={{ minHeight: 36, padding: '0 12px', fontSize: '0.82rem' }}>
+                <ExternalLink size={13} />
+                <span>Full Tracking</span>
+              </Link>
+            )}
           </div>
 
           {/* Shipment Meta Info Panel */}

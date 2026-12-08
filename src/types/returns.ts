@@ -1,5 +1,18 @@
 export type ReturnReason = 'wrong_item' | 'damaged' | 'expired' | 'not_as_described' | 'other';
-export type ReturnStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'PICKUP_SCHEDULED' | 'PICKED_UP' | 'REFUNDED';
+export type ReturnStatus =
+  | 'INITIATED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'PICKUP_SCHEDULED'
+  | 'PICKED_UP'
+  | 'IN_TRANSIT'
+  | 'RETURN_RECEIVED'
+  | 'COD_REFUND_PENDING'
+  | 'COD_REFUNDED'
+  | 'REFUND_INITIATED'
+  | 'REFUNDED'
+  | 'RETURN_REJECTED'
+  | 'REJECTED';
 
 export interface ReturnItemPayload {
   orderItemId: string;
@@ -39,6 +52,14 @@ export interface ReturnRecord {
   status: ReturnStatus;
   pickupInstructions?: string | null;
   refundAmount?: number | null;
+  transactionReference?: string | null;
+  refundedAt?: string | null;
+  returnAwb?: string | null;
+  courierPartner?: string | null;
+  pickupScheduledDate?: string | null;
+  qcStatus?: string | null;
+  qcNotes?: string | null;
+  qcCompletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   items: ReturnItemRecord[];
