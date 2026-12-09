@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useAuth } from '@/context/AuthContext';
 import { Hero } from "@/components/common/Hero";
 import { ShopByCategory } from "@/components/common/ShopByCategory";
 import { ProductRow } from "@/components/common/ProductRow";
@@ -19,6 +20,8 @@ const FAQ = dynamic(() => import("@/components/common/FAQ").then(mod => mod.FAQ)
 const Footer = dynamic(() => import("@/components/common/Footer").then(mod => mod.Footer));
 
 export default function Home() {
+  const { user } = useAuth();
+  const isVip = Boolean(user?.isVip);
   const [bestSellers, setBestSellers] = useState<CatalogProduct[]>([]);
   const [trending, setTrending] = useState<CatalogProduct[]>([]);
   const [newArrivals, setNewArrivals] = useState<CatalogProduct[]>([]);
@@ -67,7 +70,7 @@ export default function Home() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isVip]);
 
   return (
     <div className="flex flex-col flex-1 items-center justify-center font-sans">

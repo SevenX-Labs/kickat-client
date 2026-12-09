@@ -844,7 +844,8 @@ function CheckoutPageContent() {
     const summarySource = finalSummary || checkoutData?.summary;
     const itemsSource = finalOrderedItems.length > 0 ? finalOrderedItems : (activeItems || []);
     const receiptSubtotal = summarySource?.subtotal ?? (itemsSource.reduce((acc: number, item: any) => {
-      const p = item.variant?.discountPrice ?? item.variant?.price ?? item.product?.discountPrice ?? item.product?.price ?? 0;
+      const vipP = user?.isVip ? (item.variant?.vipPrice ?? item.product?.vipPrice) : null;
+      const p = item.unitPrice ?? (vipP && vipP > 0 ? vipP : (item.variant?.discountPrice ?? item.variant?.price ?? item.product?.discountPrice ?? item.product?.price ?? 0));
       return acc + (p * item.quantity);
     }, 0));
     const receiptDeliveryFee = summarySource?.deliveryFee ?? 0;
@@ -1057,7 +1058,8 @@ function CheckoutPageContent() {
                 </div>
                 <div className={styles.receiptItemsList}>
                   {itemsSource.map((item: any, idx: number) => {
-                    const price = item.variant?.discountPrice ?? item.variant?.price ?? item.product?.discountPrice ?? item.product?.price ?? 0;
+                    const vipP = user?.isVip ? (item.variant?.vipPrice ?? item.product?.vipPrice) : null;
+                    const price = item.unitPrice ?? (vipP && vipP > 0 ? vipP : (item.variant?.discountPrice ?? item.variant?.price ?? item.product?.discountPrice ?? item.product?.price ?? 0));
                     const totalPrice = price * item.quantity;
                     const itemImg = item.variant?.imageUrl || item.variant?.images?.[0] || item.product?.imageUrl || item.product?.images?.[0];
                     return (
@@ -1971,7 +1973,9 @@ function CheckoutPageContent() {
               {/* Items List */}
               <div className={styles.checkoutStaticList}>
                 {displayedItems.map((item) => {
-                  const itemPrice = item.variant ? (item.variant.discountPrice ?? item.variant.price) : (item.product?.discountPrice ?? item.product?.price ?? 0);
+                  const vipP = user?.isVip ? (item.variant?.vipPrice ?? item.product?.vipPrice) : null;
+                  const itemPrice = (item as any).unitPrice ?? (vipP && vipP > 0 ? vipP : (item.variant ? (item.variant.discountPrice ?? item.variant.price) : (item.product?.discountPrice ?? item.product?.price ?? 0)));
+                  const hasVipPrice = Boolean(user?.isVip && vipP && vipP > 0 && itemPrice === vipP);
                   const itemImage = item.variant?.imageUrl || item.variant?.images?.[0] || item.product?.imageUrl || item.product?.images?.[0];
                   const itemName = item.product?.name || 'Pet Product';
                   const variantName = item.variant?.name;
@@ -1995,6 +1999,14 @@ function CheckoutPageContent() {
                             ₹{(itemPrice * item.quantity).toLocaleString()}
                           </div>
                         </div>
+                        {hasVipPrice && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300 mt-1"
+                            style={{ width: 'fit-content' }}
+                          >
+                            VIP Member Price
+                          </span>
+                        )}
                         {variantName && (
                           <div style={{ fontSize: '12px', color: '#6B7280', marginTop: '2px' }}>
                             Variant: {variantName}

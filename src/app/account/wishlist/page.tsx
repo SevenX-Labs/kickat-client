@@ -75,11 +75,16 @@ function AccountWishlistContent() {
               ? (variant.originalPrice || (variant.discountPrice && variant.discountPrice > 0 ? variant.price : undefined))
               : product.originalPrice;
 
+            const vipPrice = variant
+              ? ((variant as any).vipPrice ?? null)
+              : ((product as any).vipPrice ?? null);
+
             const productData = {
               id: item.productId,
               name: displayName,
               price: effectivePrice,
               originalPrice: originalPrice,
+              vipPrice: vipPrice,
               rating: product.rating ?? 5,
               reviewsCount: product.reviewsCount ?? 0,
               image: activeImg,

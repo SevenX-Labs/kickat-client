@@ -13,6 +13,9 @@ import { RelatedProducts } from "./RelatedProducts";
 import { ProductDetailSkeleton } from "./ProductDetailSkeleton";
 import { userService } from "@/services/userService";
 import { recommendationService } from "@/services/recommendationService";
+import { productService } from "@/services/productService";
+import { transformBackendProduct } from "@/types/product";
+import { useAuth } from "@/context/AuthContext";
 import styles from "./ProductDetail.module.css";
 
 export interface ProductVariant {
@@ -22,6 +25,7 @@ export interface ProductVariant {
   price: number;
   originalPrice?: number | null;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   stock: number;
   weightKg?: number | null;
   shippingWeightKg?: number | null;
@@ -42,6 +46,7 @@ export interface Product {
   price: number;
   originalPrice?: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   stock?: number;
   badge?: string;
   rating: number;
@@ -78,11 +83,33 @@ interface ProductDetailProps {
   initialVariantId?: string;
 }
 
-export function ProductDetail({ product, isLoading, initialVariantId }: ProductDetailProps) {
+export function ProductDetail({ product: initialProduct, isLoading, initialVariantId }: ProductDetailProps) {
   const router = useRouter();
+  const { user } = useAuth();
+  const [product, setProduct] = useState<Product>(initialProduct);
   const searchParams = useSearchParams();
   const urlVariant = searchParams ? searchParams.get('variant') : null;
   const targetVariantId = urlVariant || initialVariantId;
+
+  useEffect(() => {
+    setProduct(initialProduct);
+  }, [initialProduct]);
+
+  useEffect(() => {
+    if (!user?.isVip || !initialProduct?.id) return;
+    let active = true;
+    productService
+      .getProductById(initialProduct.id)
+      .then((res) => {
+        if (active && res?.success && res.product) {
+          setProduct(transformBackendProduct(res.product) as unknown as Product);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user?.isVip, initialProduct?.id]);
 
   const findTargetVariant = (vars: ProductVariant[], targetId?: string | null) => {
     if (!vars || vars.length === 0) return null;

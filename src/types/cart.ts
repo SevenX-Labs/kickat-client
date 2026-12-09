@@ -4,6 +4,7 @@ export interface CartItemProduct {
   slug?: string;
   price: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   imageUrl?: string | null;
   images?: string[];
   stock?: number;
@@ -19,6 +20,7 @@ export interface CartItemVariant {
   name: string;
   price: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   stock?: number;
   imageUrl?: string | null;
   images?: string[];

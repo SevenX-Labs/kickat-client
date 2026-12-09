@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import {
   ArrowLeft, CreditCard, ShieldCheck, ShoppingBag,
   Trash2, RefreshCw, AlertCircle, Sparkles, Heart,
-  ArrowRight
+  ArrowRight, Crown
 } from 'lucide-react';
 import styles from './Cart.module.css';
 import { RelatedProducts } from '@/components/shop/ProductDetail/RelatedProducts';
@@ -18,7 +18,8 @@ import { useAuth } from '@/context/AuthContext';
 import { usePublicSettings } from '@/hooks/usePublicSettings';
 
 export default function CartPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isVip = Boolean(user?.isVip);
   const router = useRouter();
   const {
     items,
@@ -178,6 +179,8 @@ export default function CartPage() {
               const variantName = item.variant?.name || item.variantId;
               const unitPrice = item.unitPrice || item.product?.price || 0;
               const itemTotal = item.totalPrice || (unitPrice * item.quantity);
+              const rawVipPrice = item.variant ? item.variant.vipPrice : item.product?.vipPrice;
+              const hasVipPrice = isVip && rawVipPrice != null && rawVipPrice > 0 && unitPrice === rawVipPrice;
 
               return (
                 <div key={item.id} className={styles.cartItem}>
@@ -208,6 +211,15 @@ export default function CartPage() {
                     <div className={styles.itemMeta}>
                       {variantName && <span>{variantName}</span>}
                       <span>₹{unitPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} each</span>
+                      {hasVipPrice && (
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300"
+                          title="VIP Member Price applied"
+                        >
+                          <Crown size={10} fill="#F59E0B" color="#B45309" />
+                          <span>VIP Price</span>
+                        </span>
+                      )}
                     </div>
 
                     <div className={styles.itemActions}>

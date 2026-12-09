@@ -14,9 +14,10 @@ import {
   Check, 
   Loader2, 
   ArrowRight,
-  AlertCircle
+  AlertCircle,
+  Crown
 } from 'lucide-react';
-import { BackendProductVariant } from '@/types/product';
+import { BackendProductVariant, resolveClientProductPricing } from '@/types/product';
 import { productService } from '@/services/productService';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
@@ -27,6 +28,7 @@ export interface VariantSelectorProduct {
   name: string;
   price: number;
   originalPrice?: number;
+  vipPrice?: number | null;
   image: string;
   brand?: string;
   mainCategory?: string;
@@ -51,7 +53,8 @@ export function VariantSelectorModal({
 }: VariantSelectorModalProps) {
   const router = useRouter();
   const { addToCart } = useCart();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isVip = Boolean(user?.isVip);
 
   const [variants, setVariants] = useState<BackendProductVariant[]>(product.variants || []);
   const [selectedVariant, setSelectedVariant] = useState<BackendProductVariant | null>(null);
@@ -112,13 +115,28 @@ export function VariantSelectorModal({
 
   if (!isOpen) return null;
 
-  const currentPrice = selectedVariant
-    ? (selectedVariant.discountPrice && selectedVariant.discountPrice > 0 ? selectedVariant.discountPrice : selectedVariant.price)
-    : product.price;
+  const pricing = selectedVariant
+    ? resolveClientProductPricing(
+        {
+          price: selectedVariant.price,
+          discountPrice: selectedVariant.discountPrice,
+          originalPrice: selectedVariant.originalPrice,
+          vipPrice: selectedVariant.vipPrice,
+        },
+        isVip,
+      )
+    : resolveClientProductPricing(
+        {
+          price: product.price,
+          originalPrice: product.originalPrice,
+          vipPrice: product.vipPrice,
+        },
+        isVip,
+      );
 
-  const currentOriginalPrice = selectedVariant
-    ? (selectedVariant.discountPrice && selectedVariant.discountPrice > 0 ? selectedVariant.price : undefined)
-    : product.originalPrice;
+  const currentPrice = pricing.effectivePrice;
+  const currentOriginalPrice = pricing.originalPrice;
+  const isVipPriceApplied = pricing.isVipActive;
 
   const discountPercent = currentOriginalPrice && currentOriginalPrice > currentPrice
     ? Math.round(((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100)
@@ -246,6 +264,12 @@ export function VariantSelectorModal({
               {currentOriginalPrice && currentOriginalPrice > currentPrice && (
                 <span className={styles.originalPrice}>₹{currentOriginalPrice.toLocaleString()}</span>
               )}
+              {isVipPriceApplied && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-300">
+                  <Crown size={11} fill="#F59E0B" color="#B45309" />
+                  <span>VIP</span>
+                </span>
+              )}
               {discountPercent && (
                 <span className={styles.discountBadge}>{discountPercent}% OFF</span>
               )}
@@ -282,9 +306,15 @@ export function VariantSelectorModal({
                 {variants.map((variant) => {
                   const isSelected = selectedVariant?.id === variant.id;
                   const isOutOfStock = variant.stock <= 0;
-                  const varEffectivePrice = variant.discountPrice && variant.discountPrice > 0 
-                    ? variant.discountPrice 
-                    : variant.price;
+                  const varEffectivePrice = resolveClientProductPricing(
+                    {
+                      price: variant.price,
+                      discountPrice: variant.discountPrice,
+                      originalPrice: variant.originalPrice,
+                      vipPrice: variant.vipPrice,
+                    },
+                    isVip,
+                  ).effectivePrice;
 
                   // Extract human friendly label (attributes e.g. packsize / weight or variant name)
                   let displayAttr = variant.name;

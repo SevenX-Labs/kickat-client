@@ -18,6 +18,7 @@ export interface CatalogProduct {
   name: string;
   price: number;
   originalPrice?: number;
+  vipPrice?: number | null;
   rating: number;
   reviewsCount: number;
   image: string;

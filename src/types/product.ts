@@ -13,6 +13,7 @@ export interface BackendProductVariant {
   sku?: string | null;
   price: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   originalPrice?: number | null;
   stock: number;
   shippingWeightKg?: number | null;
@@ -46,6 +47,7 @@ export interface BackendProduct {
   materials?: string | null;
   price: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   stock: number;
   rating: number;
   reviewsCount: number;
@@ -170,6 +172,7 @@ export interface ProductCardData {
   baseName: string;
   price: number;
   originalPrice?: number;
+  vipPrice?: number | null;
   rating: number;
   reviewsCount: number;
   image: string;
@@ -187,6 +190,42 @@ export interface ProductCardData {
   selectedVariantId?: string;
   variantName?: string;
   variants?: BackendProductVariant[];
+}
+
+export function resolveClientProductPricing(
+  item: {
+    price: number;
+    discountPrice?: number | null;
+    originalPrice?: number | null;
+    vipPrice?: number | null;
+  },
+  isVip: boolean,
+) {
+  const mrp = item.originalPrice && item.originalPrice > item.price
+    ? item.originalPrice
+    : item.price;
+  const sellingPrice =
+    item.discountPrice !== null &&
+    item.discountPrice !== undefined &&
+    item.discountPrice > 0
+      ? item.discountPrice
+      : item.price;
+
+  if (isVip && item.vipPrice !== null && item.vipPrice !== undefined && item.vipPrice > 0) {
+    return {
+      effectivePrice: item.vipPrice,
+      originalPrice: mrp > item.vipPrice ? mrp : sellingPrice > item.vipPrice ? sellingPrice : undefined,
+      sellingPrice,
+      isVipActive: true,
+    };
+  }
+
+  return {
+    effectivePrice: sellingPrice,
+    originalPrice: mrp > sellingPrice ? mrp : undefined,
+    sellingPrice,
+    isVipActive: false,
+  };
 }
 
 export function mapBackendProductToCards(p: BackendProduct): ProductCardData[] {
@@ -237,6 +276,7 @@ export function mapBackendProductToCards(p: BackendProduct): ProductCardData[] {
         baseName: p.name,
         price: effectivePrice,
         originalPrice,
+        vipPrice: v.vipPrice ?? null,
         rating: (p.reviewsCount && p.reviewsCount > 0) ? (p.rating ?? 0) : 0,
         reviewsCount: p.reviewsCount || 0,
         image: variantImage,
@@ -267,6 +307,7 @@ export function mapBackendProductToCards(p: BackendProduct): ProductCardData[] {
     baseName: p.name,
     price: effectivePrice,
     originalPrice,
+    vipPrice: p.vipPrice ?? null,
     rating: p.rating ?? 0,
     reviewsCount: p.reviewsCount || 0,
     image: p.imageUrl || (p.images && p.images[0]) || '/hero-products/dog_food.png',
@@ -344,6 +385,7 @@ export function transformBackendProduct(bp: BackendProduct) {
     price: effectivePrice,
     originalPrice,
     discountPrice: bp.discountPrice,
+    vipPrice: bp.vipPrice ?? null,
     stock: bp.stock,
     badge: bp.isBestSeller ? 'Best Seller' : bp.isTrending ? 'Trending' : undefined,
     rating: (bp.reviewsCount && bp.reviewsCount > 0) ? (bp.rating ?? 0) : 0,
@@ -377,6 +419,7 @@ export function transformBackendProduct(bp: BackendProduct) {
       sku: v.sku,
       price: v.discountPrice && v.discountPrice > 0 ? v.discountPrice : v.price,
       discountPrice: v.discountPrice,
+      vipPrice: v.vipPrice ?? null,
       originalPrice: v.discountPrice && v.discountPrice > 0 ? v.price : undefined,
       stock: v.stock,
       attributes: v.attributes,

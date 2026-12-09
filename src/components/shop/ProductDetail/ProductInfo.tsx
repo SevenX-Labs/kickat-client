@@ -6,9 +6,10 @@ import { productService, DeliveryEstimateResponse } from "@/services/productServ
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useRouter } from "next/navigation";
-import { Star, ShoppingBag, Zap, Ruler, Minus, Plus, Check, X, Dog, Droplets, Waves, Sun, Loader2, Truck } from "lucide-react";
+import { Star, ShoppingBag, Zap, Ruler, Minus, Plus, Check, X, Dog, Droplets, Waves, Sun, Loader2, Truck, Crown } from "lucide-react";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AddressSelectionDrawer } from "./AddressSelectionDrawer";
+import { resolveClientProductPricing } from "@/types/product";
 import styles from "./ProductDetail.module.css";
 import { Product, ProductVariant } from "./ProductDetail";
 
@@ -26,7 +27,8 @@ interface DefaultAddressInfo {
 
 export function ProductInfo({ product, selectedVariant, onSelectVariant }: ProductInfoProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isVip = Boolean(user?.isVip);
   const { addToCart, updateQuantity, items } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -191,13 +193,28 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
   };
 
   // Dynamic pricing & stock based on selected variant or base product
-  const effectivePrice = selectedVariant
-    ? (selectedVariant.discountPrice && selectedVariant.discountPrice > 0 ? selectedVariant.discountPrice : selectedVariant.price)
-    : product.price;
+  const pricing = selectedVariant
+    ? resolveClientProductPricing(
+        {
+          price: selectedVariant.price,
+          discountPrice: selectedVariant.discountPrice,
+          originalPrice: selectedVariant.originalPrice,
+          vipPrice: selectedVariant.vipPrice,
+        },
+        isVip,
+      )
+    : resolveClientProductPricing(
+        {
+          price: product.price,
+          originalPrice: product.originalPrice,
+          vipPrice: product.vipPrice,
+        },
+        isVip,
+      );
 
-  const effectiveOriginalPrice = selectedVariant
-    ? (selectedVariant.originalPrice || (selectedVariant.discountPrice && selectedVariant.discountPrice > 0 ? selectedVariant.price : undefined))
-    : product.originalPrice;
+  const effectivePrice = pricing.effectivePrice;
+  const effectiveOriginalPrice = pricing.originalPrice;
+  const isVipPriceApplied = pricing.isVipActive;
 
   const currentStock = selectedVariant && selectedVariant.stock !== undefined
     ? selectedVariant.stock
@@ -408,6 +425,12 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
           {effectiveOriginalPrice && effectiveOriginalPrice > effectivePrice && (
             <span className={styles.originalPrice}>₹{effectiveOriginalPrice.toLocaleString()}</span>
           )}
+          {isVipPriceApplied && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-300">
+              <Crown size={12} fill="#F59E0B" color="#B45309" />
+              <span>VIP Price</span>
+            </span>
+          )}
           {discountPercent && (
             <span className={styles.discountBadge}>{discountPercent}% OFF</span>
           )}
@@ -447,8 +470,17 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
             {variants.map((variant) => {
               const isSelected = selectedVariant?.id === variant.id;
               const isVarOutOfStock = variant.stock <= 0;
-              const varPrice = variant.discountPrice && variant.discountPrice > 0 ? variant.discountPrice : variant.price;
-              const varOrigPrice = variant.originalPrice || (variant.discountPrice && variant.discountPrice > 0 ? variant.price : undefined);
+              const varPricing = resolveClientProductPricing(
+                {
+                  price: variant.price,
+                  discountPrice: variant.discountPrice,
+                  originalPrice: variant.originalPrice,
+                  vipPrice: variant.vipPrice,
+                },
+                isVip,
+              );
+              const varPrice = varPricing.effectivePrice;
+              const varOrigPrice = varPricing.originalPrice;
               const varDiscount = varOrigPrice && varOrigPrice > varPrice
                 ? Math.round(((varOrigPrice - varPrice) / varOrigPrice) * 100)
                 : null;

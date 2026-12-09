@@ -9,9 +9,9 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
-import { Heart, Star, ShoppingCart, Trash2, Check, Truck, SlidersHorizontal } from 'lucide-react';
+import { Heart, Star, ShoppingCart, Trash2, Check, Truck, SlidersHorizontal, Crown } from 'lucide-react';
 import { VariantSelectorModal } from '@/components/shop/VariantSelectorModal/VariantSelectorModal';
-import { BackendProductVariant } from '@/types/product';
+import { BackendProductVariant, resolveClientProductPricing } from '@/types/product';
 import styles from './ProductCard.module.css';
 
 export interface Product {
@@ -19,6 +19,7 @@ export interface Product {
   name: string;
   price: number;
   originalPrice?: number;
+  vipPrice?: number | null;
   rating: number;
   reviewsCount?: number;
   image: string;
@@ -47,7 +48,8 @@ interface ProductCardProps {
 
 function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isVip = Boolean(user?.isVip);
   const { isWishlisted: checkIsWishlisted, toggleWishlist } = useWishlist();
   const [selectedSwatch, setSelectedSwatch] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
@@ -76,13 +78,28 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
   const rating = product.rating ?? 0;
   const reviewsCount = product.reviewsCount ?? 0;
 
-  const currentPrice = (!isSpecificVariantCard && activeVariant)
-    ? (activeVariant.discountPrice && activeVariant.discountPrice > 0 ? activeVariant.discountPrice : activeVariant.price)
-    : product.price;
+  const pricing = (!isSpecificVariantCard && activeVariant)
+    ? resolveClientProductPricing(
+        {
+          price: activeVariant.price,
+          discountPrice: activeVariant.discountPrice,
+          originalPrice: activeVariant.originalPrice,
+          vipPrice: activeVariant.vipPrice,
+        },
+        isVip,
+      )
+    : resolveClientProductPricing(
+        {
+          price: product.price,
+          originalPrice: product.originalPrice,
+          vipPrice: product.vipPrice,
+        },
+        isVip,
+      );
 
-  const currentOriginalPrice = (!isSpecificVariantCard && activeVariant)
-    ? (activeVariant.originalPrice || (activeVariant.discountPrice && activeVariant.discountPrice > 0 ? activeVariant.price : undefined))
-    : product.originalPrice;
+  const currentPrice = pricing.effectivePrice;
+  const currentOriginalPrice = pricing.originalPrice;
+  const isVipPriceApplied = pricing.isVipActive;
 
   const currentStock = (!isSpecificVariantCard && activeVariant)
     ? activeVariant.stock
@@ -344,6 +361,15 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
               <span className={styles.originalPrice}>₹{currentOriginalPrice.toLocaleString()}</span>
             )}
           </div>
+          {isVipPriceApplied && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800 border border-amber-300"
+              title="Exclusive VIP Member Price"
+            >
+              <Crown size={10} fill="#F59E0B" color="#B45309" />
+              <span>VIP</span>
+            </span>
+          )}
           {discountPercent && (
             <span className={styles.discountTag}>{discountPercent}% OFF</span>
           )}
@@ -371,7 +397,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
                     e.stopPropagation();
                     handleSelectVariant(v);
                   }}
-                  title={isVarOutOfStock ? `${label} (Out of stock)` : `${label} - ₹${v.discountPrice && v.discountPrice > 0 ? v.discountPrice : v.price}`}
+                  title={isVarOutOfStock ? `${label} (Out of stock)` : `${label} - ₹${resolveClientProductPricing({ price: v.price, discountPrice: v.discountPrice, vipPrice: v.vipPrice }, isVip).effectivePrice}`}
                 >
                   <span>{label}</span>
                 </button>

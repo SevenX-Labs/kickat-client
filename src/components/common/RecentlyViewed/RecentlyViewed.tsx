@@ -39,6 +39,7 @@ export function RecentlyViewed() {
             name: item.name,
             price: Number(item.discountPrice ?? item.price ?? 0),
             originalPrice: item.discountPrice ? Number(item.price) : undefined,
+            vipPrice: (item as any).vipPrice ?? null,
             rating: Number(item.rating) || 4.8,
             reviewsCount: 24,
             image: item.imageUrl || '/hero-products/dog_food.png',

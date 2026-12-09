@@ -19,6 +19,7 @@ export interface SearchProductItem {
   slug?: string;
   price: number;
   discountPrice?: number | null;
+  vipPrice?: number | null;
   brand?: string | null;
   petSpecies?: string | null;
   dietaryPreference?: string | null;
