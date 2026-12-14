@@ -547,7 +547,7 @@ function CheckoutPageContent() {
         setFinalSummary(checkoutData?.summary);
         setPlacedOrder(res);
         if (!isBuyNowSession) {
-          await refreshCart();
+          void refreshCart();
         }
         return true;
       }
