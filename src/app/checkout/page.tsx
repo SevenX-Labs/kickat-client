@@ -264,19 +264,47 @@ function CheckoutPageContent() {
     }
   }, [authLoading, loadCheckoutSession]);
 
-  // 2. Validate Address & Fetch Eligible Payment Methods
+  // 2. Validate Address & Fetch Eligible Payment Methods in parallel
+  const lastValidationKeyRef = useRef<string | null>(null);
+  const validationSeqRef = useRef(0);
+
   const validateAndFetchMethods = useCallback(
-    async (addressId: string, grandTotal?: number) => {
+    async (addressId: string, grandTotal?: number, pincodeOverride?: string) => {
       if (!addressId) return;
 
       const currentAddress = savedAddresses.find((a) => a.id === addressId);
-      const pincode = currentAddress?.pincode;
+      const pincode = pincodeOverride || currentAddress?.pincode || '';
+      const totalAmount = grandTotal || checkoutData?.summary?.grandTotal || 1;
+      const requestKey = `${addressId}:${pincode}:${totalAmount}`;
+
+      if (lastValidationKeyRef.current === requestKey) {
+        return;
+      }
+
+      lastValidationKeyRef.current = requestKey;
+      const seq = ++validationSeqRef.current;
 
       setIsValidatingAddress(true);
       setAddressValidationError(null);
+      if (pincode) {
+        setIsLoadingPaymentMethods(true);
+        setPaymentMethodError(null);
+      }
 
       try {
-        const valRes = await checkoutService.validateAddress(addressId);
+        const [valOutcome, pmOutcome] = await Promise.allSettled([
+          checkoutService.validateAddress(addressId),
+          pincode ? checkoutService.getPaymentMethods(totalAmount, pincode) : Promise.resolve(null),
+        ]);
+
+        // Discard stale responses if a newer validation started
+        if (seq !== validationSeqRef.current) return;
+
+        if (valOutcome.status === 'rejected') {
+          throw valOutcome.reason;
+        }
+
+        const valRes = valOutcome.value;
         setAddressValidation(valRes);
 
         if (!valRes.serviceable) {
@@ -285,34 +313,30 @@ function CheckoutPageContent() {
           return;
         }
 
-        // Fetch eligible payment methods using backend grand total and pincode
-        if (pincode) {
-          const totalAmount = grandTotal || checkoutData?.summary?.grandTotal || 1;
-          setIsLoadingPaymentMethods(true);
-          try {
-            const pmRes = await checkoutService.getPaymentMethods(totalAmount, pincode);
-            if (pmRes.methods && Array.isArray(pmRes.methods)) {
-              setPaymentMethods(pmRes.methods);
-
-              // Auto-select first available payment method
-              const firstAvailable = pmRes.methods.find((m) => m.available);
-              if (firstAvailable) {
-                setSelectedPaymentMethod(firstAvailable.type);
-              }
+        if (pincode && pmOutcome.status === 'fulfilled' && pmOutcome.value) {
+          const pmRes = pmOutcome.value;
+          if (pmRes.methods && Array.isArray(pmRes.methods)) {
+            setPaymentMethods(pmRes.methods);
+            const firstAvailable = pmRes.methods.find((m) => m.available);
+            if (firstAvailable) {
+              setSelectedPaymentMethod(firstAvailable.type);
             }
-          } catch (pmErr: any) {
-            console.error('[Checkout] Failed to fetch payment methods:', pmErr);
-            setPaymentMethodError(pmErr?.message || 'Could not fetch payment methods');
-          } finally {
-            setIsLoadingPaymentMethods(false);
           }
+        } else if (pincode && pmOutcome.status === 'rejected') {
+          console.error('[Checkout] Failed to fetch payment methods:', pmOutcome.reason);
+          setPaymentMethodError(pmOutcome.reason?.message || 'Could not fetch payment methods');
         }
       } catch (err: any) {
+        if (seq !== validationSeqRef.current) return;
+        lastValidationKeyRef.current = null;
         console.error('[Checkout] Address validation failed:', err);
         setAddressValidationError(err?.message || 'Address validation failed. Please check pincode.');
         setAddressValidation(null);
       } finally {
-        setIsValidatingAddress(false);
+        if (seq === validationSeqRef.current) {
+          setIsValidatingAddress(false);
+          setIsLoadingPaymentMethods(false);
+        }
       }
     },
     [savedAddresses, checkoutData?.summary?.grandTotal]
@@ -371,7 +395,11 @@ function CheckoutPageContent() {
       setIsAddingNewAddress(false);
 
       // Validate newly added address
-      await validateAndFetchMethods(createdAddress.id);
+      await validateAndFetchMethods(
+        createdAddress.id,
+        checkoutData?.summary?.grandTotal,
+        createdAddress.pincode,
+      );
     } catch (err: any) {
       console.error('[Checkout] Failed to save address:', err);
       setAddressValidationError(err?.message || 'Failed to save address. Please try again.');
