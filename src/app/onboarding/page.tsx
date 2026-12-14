@@ -17,6 +17,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { authService, sanitizeIndianPhone } from '../../services/authService';
 import { profileService, CreateAddressDto, CreatePetDto } from '../../services/profileService';
 import { UseLocationButton } from '../../components/ui/UseLocationButton';
 import { DetectedAddress } from '../../services/locationService';
@@ -30,6 +31,14 @@ export default function OnboardingPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [initialCheckDone, setInitialCheckDone] = useState(false);
+
+  // Optional inline Phone OTP verification state (Step 1)
+  const [isPhoneVerifiedLocal, setIsPhoneVerifiedLocal] = useState(false);
+  const [showPhoneOtpBox, setShowPhoneOtpBox] = useState(false);
+  const [phoneOtpCode, setPhoneOtpCode] = useState('');
+  const [phoneOtpBusy, setPhoneOtpBusy] = useState(false);
+  const [phoneOtpCooldown, setPhoneOtpCooldown] = useState(0);
+  const [phoneOtpFeedback, setPhoneOtpFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Form State with granular address fields and coordinates
   const [formData, setFormData] = useState({
@@ -88,11 +97,91 @@ export default function OnboardingPage() {
         email: user.email || prev.email,
         phone: user.phone || prev.phone,
       }));
+      if (user.phone && user.isPhoneVerified) {
+        setIsPhoneVerifiedLocal(true);
+      }
     }
   }, [user]);
 
+  useEffect(() => {
+    if (phoneOtpCooldown <= 0) return;
+    const timer = setTimeout(() => setPhoneOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [phoneOtpCooldown]);
+
+  const getNormalizedOptionalPhone = (raw: string): string | undefined => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    return sanitizeIndianPhone(trimmed) || trimmed.replace(/[\s-]/g, '');
+  };
+
+  const handleSendPhoneOtp = async () => {
+    setErrorMessage(null);
+    setPhoneOtpFeedback(null);
+    const normalized = getNormalizedOptionalPhone(formData.phone);
+    if (!normalized || !/^\+91[6-9]\d{9}$/.test(normalized)) {
+      setPhoneOtpFeedback({ type: 'error', text: 'Enter a valid 10-digit Indian mobile number starting with 6-9.' });
+      return;
+    }
+
+    setPhoneOtpBusy(true);
+    try {
+      await authService.sendUserMobileVerification(normalized);
+      setShowPhoneOtpBox(true);
+      setPhoneOtpCooldown(60);
+      setPhoneOtpFeedback({ type: 'success', text: `OTP sent to ${normalized}.` });
+    } catch (err: any) {
+      setPhoneOtpFeedback({ type: 'error', text: err?.message || 'Failed to send verification OTP.' });
+    } finally {
+      setPhoneOtpBusy(false);
+    }
+  };
+
+  const handleConfirmPhoneOtp = async () => {
+    setPhoneOtpFeedback(null);
+    const cleanOtp = phoneOtpCode.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setPhoneOtpFeedback({ type: 'error', text: 'Please enter the 6-digit OTP code.' });
+      return;
+    }
+
+    const normalized = getNormalizedOptionalPhone(formData.phone);
+    if (!normalized || !/^\+91[6-9]\d{9}$/.test(normalized)) {
+      setPhoneOtpFeedback({ type: 'error', text: 'Enter a valid 10-digit Indian mobile number.' });
+      return;
+    }
+
+    setPhoneOtpBusy(true);
+    try {
+      const res: any = await authService.verifyUserMobile(cleanOtp, normalized);
+      setIsPhoneVerifiedLocal(true);
+      setShowPhoneOtpBox(false);
+      setPhoneOtpCode('');
+      setPhoneOtpFeedback({ type: 'success', text: 'Mobile number verified!' });
+      setFormData((prev) => ({ ...prev, phone: normalized }));
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(res?.user || {}),
+              phone: normalized,
+              isPhoneVerified: true,
+            }
+          : prev
+      );
+    } catch (err: any) {
+      setPhoneOtpFeedback({ type: 'error', text: err?.message || 'Invalid or expired OTP.' });
+    } finally {
+      setPhoneOtpBusy(false);
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
+    if (name === 'phone' && isPhoneVerifiedLocal) return;
+    if (name === 'phone') {
+      setPhoneOtpFeedback(null);
+    }
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -113,6 +202,14 @@ export default function OnboardingPage() {
       if (!/^[a-zA-Z\s]+$/.test(fullName)) {
         setErrorMessage('Name must contain only English letters and spaces.');
         return;
+      }
+
+      if (formData.phone.trim()) {
+        const normalizedPhone = getNormalizedOptionalPhone(formData.phone);
+        if (!normalizedPhone || !/^\+91[6-9]\d{9}$/.test(normalizedPhone)) {
+          setErrorMessage('Please enter a valid 10-digit Indian mobile number starting with 6-9, or leave it blank.');
+          return;
+        }
       }
 
       if (formData.dob) {
@@ -204,12 +301,14 @@ export default function OnboardingPage() {
         };
 
         let refreshedUser: any = null;
+        const normalizedPhone = getNormalizedOptionalPhone(formData.phone);
 
         try {
           // Unified profile creation in one shot via POST /profile
           const res: any = await profileService.createOrUpdateProfile({
             name: fullName,
             email: formData.email ? formData.email.trim() : undefined,
+            phone: normalizedPhone,
             gender: formData.gender as any,
             dob: formData.dob || undefined,
             addresses: [addressObj],
@@ -222,6 +321,7 @@ export default function OnboardingPage() {
           await profileService.updateBasicProfile({
             name: fullName,
             email: formData.email ? formData.email.trim() : undefined,
+            phone: normalizedPhone,
             gender: formData.gender as any,
             dob: formData.dob || undefined,
           });
@@ -383,12 +483,32 @@ export default function OnboardingPage() {
                 </div>
                 <div className={styles.inputGroup}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.35rem' }}>
-                    <label className={styles.label} style={{ marginBottom: 0 }}>Phone Number</label>
-                    {Boolean(user?.phone) && (
+                    <label className={styles.label} style={{ marginBottom: 0 }}>
+                      Phone Number <span style={{ color: '#9CA3AF', fontWeight: 500, fontSize: '11px' }}>(Optional)</span>
+                    </label>
+                    {isPhoneVerifiedLocal ? (
                       <span style={{ color: '#16A34A', fontSize: '11px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                         <ShieldCheck size={13} /> Verified
                       </span>
-                    )}
+                    ) : formData.phone.trim() ? (
+                      <button
+                        type="button"
+                        onClick={handleSendPhoneOtp}
+                        disabled={phoneOtpBusy || phoneOtpCooldown > 0}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          padding: 0,
+                          color: '#EA580C',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: phoneOtpBusy || phoneOtpCooldown > 0 ? 'not-allowed' : 'pointer',
+                          textDecoration: 'underline',
+                        }}
+                      >
+                        {phoneOtpCooldown > 0 ? `Resend in ${phoneOtpCooldown}s` : showPhoneOtpBox ? 'Resend OTP' : 'Verify via OTP'}
+                      </button>
+                    ) : null}
                   </div>
                   <input 
                     type="tel" 
@@ -396,10 +516,55 @@ export default function OnboardingPage() {
                     value={formData.phone} 
                     onChange={handleChange} 
                     className={styles.input} 
-                    placeholder="Enter your mobile number" 
-                    disabled={isSubmitting || Boolean(user?.phone)}
-                    readOnly={Boolean(user?.phone)}
+                    placeholder="10-digit mobile number (optional)" 
+                    disabled={isSubmitting || isPhoneVerifiedLocal}
+                    readOnly={isPhoneVerifiedLocal}
                   />
+                  {showPhoneOtpBox && !isPhoneVerifiedLocal && (
+                    <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', alignItems: 'center' }}>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={phoneOtpCode}
+                        onChange={(e) => setPhoneOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="6-digit OTP"
+                        className={styles.input}
+                        style={{ flex: 1, padding: '0.45rem 0.7rem', fontSize: '0.85rem' }}
+                        disabled={phoneOtpBusy}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleConfirmPhoneOtp}
+                        disabled={phoneOtpBusy || phoneOtpCode.length !== 6}
+                        style={{
+                          background: '#F28C0F',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: '0.48rem 0.85rem',
+                          fontSize: '0.78rem',
+                          fontWeight: 700,
+                          cursor: phoneOtpBusy ? 'wait' : 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {phoneOtpBusy ? 'Verifying...' : 'Confirm'}
+                      </button>
+                    </div>
+                  )}
+                  {phoneOtpFeedback && (
+                    <p
+                      style={{
+                        marginTop: '0.35rem',
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        color: phoneOtpFeedback.type === 'success' ? '#16A34A' : '#DC2626',
+                      }}
+                    >
+                      {phoneOtpFeedback.text}
+                    </p>
+                  )}
                 </div>
               </div>
 

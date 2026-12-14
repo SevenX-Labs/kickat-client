@@ -608,7 +608,9 @@ function ProfileDetailsContent() {
               <div className={styles.fieldMeta}>
                 <div className={styles.fieldHeaderRow}>
                   <span className={styles.fieldLabel}>Email Address</span>
-                  {userData.isEmailVerified ? (
+                  {userData.email === "Not provided" ? (
+                    <span style={{ color: "#9CA3AF", fontSize: 11, fontWeight: 600 }}>Not added</span>
+                  ) : userData.isEmailVerified ? (
                     <span className={styles.verifiedBadge}>
                       <ShieldCheck size={13} /> Verified
                     </span>
@@ -640,7 +642,9 @@ function ProfileDetailsContent() {
               <div className={styles.fieldMeta}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
                   <span className={styles.fieldLabel}>Phone Number</span>
-                  {userData.isPhoneVerified ? (
+                  {userData.phone === "Not provided" ? (
+                    <span style={{ color: "#9CA3AF", fontSize: 11, fontWeight: 600 }}>Not added</span>
+                  ) : userData.isPhoneVerified ? (
                     <span style={{ color: "#16A34A", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 3 }}>
                       <ShieldCheck size={13} /> Verified
                     </span>
@@ -652,7 +656,24 @@ function ProfileDetailsContent() {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 2 }}>
                   <span className={styles.fieldValue}>{userData.phone}</span>
-                  {!userData.isPhoneVerified && userData.phone !== "Not provided" && (
+                  {userData.phone === "Not provided" ? (
+                    <button
+                      type="button"
+                      style={{
+                        background: "#FFF9F0",
+                        border: "1px solid #F28C0F",
+                        color: "#F28C0F",
+                        padding: "2px 8px",
+                        borderRadius: 6,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                      }}
+                      onClick={openEditModal}
+                    >
+                      Add Mobile
+                    </button>
+                  ) : !userData.isPhoneVerified && (
                     <button
                       type="button"
                       style={{

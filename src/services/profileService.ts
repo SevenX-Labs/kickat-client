@@ -58,6 +58,7 @@ export interface Pet {
 export interface CreateProfileUnifiedDto {
   name: string;
   email?: string;
+  phone?: string;
   gender?: 'MALE' | 'FEMALE' | 'PREFER_NOT_TO_SAY';
   dob?: string;
   addresses?: CreateAddressDto[];
