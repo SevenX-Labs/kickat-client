@@ -676,7 +676,7 @@ function CheckoutPageContent() {
                 });
                 // Cart is cleared server-side only on payment confirmation if standard cart checkout.
                 if (!isBuyNowSession) {
-                  await refreshCart();
+                  void refreshCart();
                 }
                 setPendingOrderId(null);
                 setPendingOrderNumber(null);
