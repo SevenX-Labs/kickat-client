@@ -33,7 +33,7 @@ export default function ContactPage() {
 
   const storeName = general?.storeName || "KickAt";
   const supportEmail = general?.supportEmail || "kickat2021@gmail.com";
-  const supportPhone = general?.supportPhone || "+91 98765 43210";
+  const supportPhone = general?.supportPhone || "+91 82500 76618";
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -330,7 +330,7 @@ export default function ContactPage() {
                     id="phone"
                     name="phone"
                     className={styles.input}
-                    placeholder="+91 98765 43210"
+                    placeholder="+91 82500 76618"
                     value={formData.phone}
                     onChange={handleChange}
                   />

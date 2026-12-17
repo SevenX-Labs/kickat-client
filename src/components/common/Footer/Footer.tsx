@@ -53,7 +53,7 @@ export function Footer() {
 
   const storeName = general?.storeName || "KickAt";
   const supportEmail = general?.supportEmail || "kickat2021@gmail.com";
-  const supportPhone = general?.supportPhone || "+91 96742 48592";
+  const supportPhone = general?.supportPhone || "+91 82500 76618";
   const socialLinks = general?.socialLinks;
 
   const instagramUrl = socialLinks?.instagram?.trim();

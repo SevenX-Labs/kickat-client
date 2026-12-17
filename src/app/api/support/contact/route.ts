@@ -215,7 +215,7 @@ export async function POST(req: NextRequest) {
               <p style="margin: 0 0 8px 0; font-size: 13px; color: #78746D;"><strong>Subject:</strong> ${contactSubject}</p>
               <p style="margin: 0; font-size: 13px; color: #78746D;"><strong>Expected Response Time:</strong> Within 2–4 hours (Business Hours)</p>
             </div>
-            <p style="font-size: 14px; line-height: 1.6; color: #4A453E;">If you need urgent assistance, you can also reach us directly on WhatsApp or call at <strong>+91 98765 43210</strong>.</p>
+            <p style="font-size: 14px; line-height: 1.6; color: #4A453E;">If you need urgent assistance, you can also reach us directly on WhatsApp or call at <strong>+91 82500 76618</strong>.</p>
             <hr style="border: none; border-top: 1px solid #EBE5DB; margin: 24px 0;" />
             <p style="font-size: 12px; color: #8A847C; text-align: center;">KickAt Pet Care Services • Premium Nutrition for Happy Pets</p>
           </div>
