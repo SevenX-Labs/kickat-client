@@ -47,6 +47,14 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "placehold.co",
       },
+      {
+        protocol: "https",
+        hostname: "**.flixcart.com",
+      },
+      {
+        protocol: "https",
+        hostname: "**.media-amazon.com",
+      },
     ],
   },
   async redirects() {

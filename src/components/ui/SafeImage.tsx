@@ -5,6 +5,26 @@ import Image, { ImageProps } from 'next/image';
 
 const DEFAULT_FALLBACK = '/hero-products/dog_food.png';
 const SECONDARY_FALLBACK = '/hero-products/pet_bowl.png';
+const NEXT_OPTIMIZED_HOST_SUFFIXES = ['.supabase.co', '.kickat.in'];
+
+function shouldBypassNextOptimizer(url: string): boolean {
+  if (
+    url.startsWith('data:') ||
+    url.startsWith('blob:') ||
+    (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('/'))
+  ) {
+    return true;
+  }
+  if (url.startsWith('/')) return false;
+  try {
+    const hostname = new URL(url).hostname.toLowerCase();
+    return !NEXT_OPTIMIZED_HOST_SUFFIXES.some(
+      (suffix) => hostname === suffix.slice(1) || hostname.endsWith(suffix),
+    );
+  } catch {
+    return true;
+  }
+}
 // Ultimate SVG fallback if static assets ever fail to resolve
 const SVG_FALLBACK = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100%" height="100%" fill="%23F3F4F6"/><path d="M35 40a5 5 0 100-10 5 5 0 000 10zm30 0a5 5 0 100-10 5 5 0 000 10zM50 65c8 0 14-6 14-12H36c0 6 6 12 14 12z" fill="%23D1D5DB"/></svg>';
 
@@ -79,11 +99,7 @@ export function SafeImage({
     }
   };
 
-  const isUnoptimized =
-    unoptimized ||
-    currentSrc.startsWith('data:') ||
-    currentSrc.startsWith('blob:') ||
-    (!currentSrc.startsWith('http://') && !currentSrc.startsWith('https://') && !currentSrc.startsWith('/'));
+  const isUnoptimized = Boolean(unoptimized) || shouldBypassNextOptimizer(currentSrc);
 
   return (
     <Image
