@@ -57,7 +57,6 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
   const [inStockOnly, setInStockOnly] = useState(false);
   const [minRating, setMinRating] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating' | 'newest'>('featured');
-  const [gridCols, setGridCols] = useState<2 | 3 | 4>(3);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Active identifier for API query
@@ -552,16 +551,12 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
 
           {/* Product Grid / Skeletons / Empty State */}
           {loading ? (
-            <div className={`${styles.productGrid} ${styles[`gridCols${gridCols}`]}`}>
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col gap-3">
-                  <Skeleton className="w-full h-48 rounded-xl" />
-                  <Skeleton className="w-20 h-4 rounded-md" />
-                  <Skeleton className="w-3/4 h-5 rounded-md" />
-                  <div className="flex justify-between items-center mt-2">
-                    <Skeleton className="w-24 h-6 rounded-md" />
-                    <Skeleton className="w-20 h-8 rounded-full" />
-                  </div>
+            <div className={styles.productGrid}>
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="bg-white rounded-xl p-3 flex flex-col gap-3">
+                  <Skeleton className="w-full aspect-square rounded-lg" />
+                  <Skeleton className="w-3/4 h-4 rounded-md" />
+                  <Skeleton className="w-1/2 h-5 rounded-md" />
                 </div>
               ))}
             </div>
@@ -582,9 +577,9 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
             </div>
           ) : (
             <>
-              <div className={`${styles.productGrid} ${styles[`gridCols${gridCols}`]}`}>
+              <div className={styles.productGrid}>
                 {products.map((product) => (
-                  <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product as any} />
+                  <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product as any} layout="grid" />
                 ))}
               </div>
 

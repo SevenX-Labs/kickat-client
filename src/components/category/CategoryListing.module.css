@@ -780,19 +780,24 @@
   color: #F99205;
 }
 
-/* ── Product Grid: Single column list for Laptop/PC/Tablet, 2-column grid for mobile ── */
+/* ── Product Grid: 2 columns on mobile, 3 on tablet, 4 on wide screens ── */
 .productGrid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
   width: 100%;
 }
 
-@media (max-width: 640px) {
+@media (min-width: 641px) {
   .productGrid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.65rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .productGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -1146,17 +1151,6 @@
 
   .toolbarRight {
     display: none;
-  }
-
-  /* ── 6. Product Grid — Single Column List on Mobile (10px scannable gap) ── */
-  .productGrid,
-  .gridCols2,
-  .gridCols3,
-  .gridCols4 {
-    display: flex !important;
-    flex-direction: column !important;
-    gap: 10px !important;
-    width: 100% !important;
   }
 
   /* ── 7. Empty State — compact and centered ── */

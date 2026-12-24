@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, memo } from 'react';
 import { wishlistService } from '@/services/wishlistService';
 import { useAuth } from '@/context/AuthContext';
 import Image from 'next/image';
@@ -10,7 +10,6 @@ import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { Heart, Star, ShoppingCart, Trash2, Check, Truck, SlidersHorizontal, Crown } from 'lucide-react';
-import { VariantSelectorModal } from '@/components/shop/VariantSelectorModal/VariantSelectorModal';
 import { BackendProductVariant, resolveClientProductPricing } from '@/types/product';
 import styles from './ProductCard.module.css';
 
@@ -34,6 +33,7 @@ export interface Product {
   variantId?: string;
   selectedVariantId?: string;
   variantName?: string;
+  defaultVariantId?: string;
   isWishlisted?: boolean;
   stock?: number;
   type?: 'SIMPLE' | 'VARIABLE';
@@ -44,9 +44,11 @@ export interface Product {
 interface ProductCardProps {
   product: Product;
   onRemoveFromWishlist?: (id: string, variantId?: string) => void;
+  /** 'list' is the wide row with actions; 'grid' is a minimal image-first tile */
+  layout?: 'list' | 'grid';
 }
 
-function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProps) {
+function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }: ProductCardProps) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const isVip = Boolean(user?.isVip);
@@ -54,65 +56,39 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
   const [selectedSwatch, setSelectedSwatch] = useState(0);
   const [isAdded, setIsAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
-  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
 
-  const initialVariantId = product.variantId || product.selectedVariantId || (product.variants && product.variants.length > 0 ? product.variants[0].id : undefined);
-  const [activeVariantId, setActiveVariantId] = useState<string | undefined>(initialVariantId);
+  // Set only when the card stands for one exact variant (e.g. a wishlist entry)
+  const specificVariantId = product.variantId || product.selectedVariantId;
+  const isVariable = product.type === 'VARIABLE' || (Array.isArray(product.variants) && product.variants.length > 0);
+  // Several variants: the customer chooses on the product detail page
+  const needsVariantSelection = isVariable && !specificVariantId;
+  const linkVariantId = specificVariantId || product.defaultVariantId;
 
-  useEffect(() => {
-    if (product.variantId || product.selectedVariantId) {
-      setActiveVariantId(product.variantId || product.selectedVariantId);
-    }
-  }, [product.variantId, product.selectedVariantId]);
-
-  const isSpecificVariantCard = Boolean(product.variantId || product.selectedVariantId);
-  const targetVariantId = product.variantId || product.selectedVariantId || activeVariantId;
-
-  const activeVariant = useMemo(() => {
-    if (isSpecificVariantCard || !product.variants || product.variants.length === 0) return null;
-    return product.variants.find((v) => v.id === activeVariantId) || null;
-  }, [isSpecificVariantCard, product.variants, activeVariantId]);
-
-  const isWishlisted = checkIsWishlisted(product.id, targetVariantId);
+  // The heart is on if any variant is wishlisted, and toggles that same variant
+  const wishlistVariantId = specificVariantId
+    || product.variants?.find((v) => checkIsWishlisted(product.id, v.id))?.id
+    || product.defaultVariantId;
+  const isWishlisted = checkIsWishlisted(product.id, wishlistVariantId);
 
   const rating = product.rating ?? 0;
   const reviewsCount = product.reviewsCount ?? 0;
 
-  const pricing = (!isSpecificVariantCard && activeVariant)
-    ? resolveClientProductPricing(
-        {
-          price: activeVariant.price,
-          discountPrice: activeVariant.discountPrice,
-          originalPrice: activeVariant.originalPrice,
-          vipPrice: activeVariant.vipPrice,
-        },
-        isVip,
-      )
-    : resolveClientProductPricing(
-        {
-          price: product.price,
-          originalPrice: product.originalPrice,
-          vipPrice: product.vipPrice,
-        },
-        isVip,
-      );
+  const pricing = resolveClientProductPricing(
+    {
+      price: product.price,
+      originalPrice: product.originalPrice,
+      vipPrice: product.vipPrice,
+    },
+    isVip,
+  );
 
   const currentPrice = pricing.effectivePrice;
   const currentOriginalPrice = pricing.originalPrice;
   const isVipPriceApplied = pricing.isVipActive;
 
-  const currentStock = (!isSpecificVariantCard && activeVariant)
-    ? activeVariant.stock
-    : (product.stock ?? 1);
+  const isOutOfStock = (product.stock ?? 1) <= 0;
 
-  const isOutOfStock = currentStock <= 0;
-
-  const activeImage = (!isSpecificVariantCard && activeVariant?.imageUrl)
-    || (!isSpecificVariantCard && activeVariant?.images && activeVariant.images[0])
-    || product.image 
-    || '/hero-products/dog_food.png';
-
-  const isVariable = product.type === 'VARIABLE' || (Array.isArray(product.variants) && product.variants.length > 0);
+  const activeImage = product.image || '/hero-products/dog_food.png';
 
   // Only show color swatches if genuine color options exist on the product
   const availableColors = Array.isArray(product.colors) && product.colors.length > 0
@@ -127,17 +103,11 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
       : product.badge === 'Sale' ? 15 : null;
   }, [currentOriginalPrice, currentPrice, product.badge]);
 
-  const handleSelectVariant = (variant: BackendProductVariant) => {
-    if (variant.stock <= 0) return;
-    setActiveVariantId(variant.id);
-    setIsAdded(false);
-  };
-
   const handleWishlistClick = useCallback(async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (onRemoveFromWishlist) {
-      onRemoveFromWishlist(product.id, targetVariantId);
+      onRemoveFromWishlist(product.id, wishlistVariantId);
       return;
     }
 
@@ -147,11 +117,15 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
       return;
     }
 
-    await toggleWishlist(product, targetVariantId);
-  }, [onRemoveFromWishlist, product, targetVariantId, isAuthenticated, router, toggleWishlist]);
+    await toggleWishlist(product, wishlistVariantId);
+  }, [onRemoveFromWishlist, product, wishlistVariantId, isAuthenticated, router, toggleWishlist]);
 
     const { addToCart } = useCart();
   const isAddingRef = useRef(false);
+
+  const productHref = linkVariantId
+    ? `/product/${product.id}?variant=${linkVariantId}`
+    : `/product/${product.id}`;
 
   const handleAddToCart = useCallback(async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -162,15 +136,17 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
       return;
     }
 
+    if (needsVariantSelection) {
+      window.open(productHref, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     if (isAddingRef.current || isAdding) return;
     isAddingRef.current = true;
     setIsAdding(true);
 
-    // Determine target variant ID
-    const effectiveVariantId = activeVariantId || product.variantId || product.selectedVariantId || (product.variants && product.variants[0]?.id);
-
     try {
-      await addToCart(product.id, effectiveVariantId, 1);
+      await addToCart(product.id, specificVariantId, 1);
       setIsAdded(true);
 
       const startElem = e.currentTarget as HTMLElement;
@@ -241,11 +217,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
       setIsAdding(false);
       isAddingRef.current = false;
     }
-  }, [isAdded, isAdding, isOutOfStock, isVariable, activeVariantId, product.id, product.variantId, product.selectedVariantId, activeImage, router, addToCart]);
-
-  const productHref = targetVariantId
-    ? `/product/${product.id}?variant=${targetVariantId}`
-    : `/product/${product.id}`;
+  }, [isAdded, isAdding, isOutOfStock, needsVariantSelection, productHref, product.id, specificVariantId, activeImage, router, addToCart]);
 
   const handleCardClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -258,7 +230,6 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
       target.closest(`.${styles.cardRemoveBtn}`) ||
       target.closest(`.${styles.addToCartBtn}`) ||
       target.closest(`.${styles.desktopWishlistBtn}`) ||
-      target.closest(`.${styles.variantChip}`) ||
       target.closest(`.${styles.swatchDot}`)
     ) {
       return;
@@ -266,18 +237,60 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
     window.open(productHref, '_blank', 'noopener,noreferrer');
   };
 
+  if (layout === 'grid') {
+    return (
+      <div className={styles.gridCard} onClick={handleCardClick}>
+        <button
+          type="button"
+          className={styles.gridWishlistBtn}
+          aria-label={isWishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+          aria-pressed={isWishlisted}
+          onClick={handleWishlistClick}
+        >
+          <Heart size={20} strokeWidth={0} fill={isWishlisted ? '#F99205' : '#C9C9C9'} />
+        </button>
+
+        <Link href={productHref} target="_blank" rel="noopener noreferrer" className={styles.gridLink}>
+          <div className={`${styles.gridImage} ${isOutOfStock ? styles.gridImageSoldOut : ''}`}>
+            <SafeImage
+              src={activeImage}
+              productName={product.name}
+              categoryName={product.mainCategory}
+              alt={product.name}
+              fill
+              sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
+              style={{ objectFit: 'contain' }}
+            />
+          </div>
+
+          <h3 className={styles.gridTitle}>{product.name}</h3>
+
+          {reviewsCount > 0 && rating > 0 && (
+            <div className={styles.gridRating}>
+              <span className={styles.gridRatingPill}>
+                {rating.toFixed(1)} <Star size={10} fill="#ffffff" strokeWidth={0} />
+              </span>
+              <span className={styles.gridReviews}>({reviewsCount.toLocaleString('en-IN')})</span>
+            </div>
+          )}
+
+          <div className={styles.gridPriceRow}>
+            <span className={styles.gridPrice}>₹{currentPrice.toLocaleString('en-IN')}</span>
+            {currentOriginalPrice && (
+              <span className={styles.gridOriginalPrice}>₹{currentOriginalPrice.toLocaleString('en-IN')}</span>
+            )}
+            {discountPercent ? <span className={styles.gridDiscount}>{discountPercent}% off</span> : null}
+            {isVipPriceApplied && <span className={styles.gridVip}>VIP price</span>}
+          </div>
+
+          {isOutOfStock && <span className={styles.gridSoldOut}>Out of stock</span>}
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.productCard} onClick={handleCardClick}>
-      {/* Variant Selector Modal for Variable Products */}
-      {isVariable && !isSpecificVariantCard && (
-        <VariantSelectorModal
-          isOpen={isVariantModalOpen}
-          onClose={() => setIsVariantModalOpen(false)}
-          product={product}
-          onAddToCartSuccess={() => setIsAdded(true)}
-        />
-      )}
-
       {/* Product Image Area */}
       <div className={styles.cardImageArea}>
         {product.badge && product.badge !== 'Best Seller' && product.badge !== 'Popular' && (
@@ -375,37 +388,6 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
           )}
         </div>
 
-        {/* Variety Switcher Chips (Only rendered when card is NOT an individual variant card) */}
-        {!isSpecificVariantCard && product.variants && product.variants.length > 1 && (
-          <div className={styles.variantChipsRow}>
-            {product.variants.map((v) => {
-              const isSelected = activeVariantId === v.id;
-              const isVarOutOfStock = v.stock <= 0;
-              let label = v.name;
-              if (v.attributes && typeof v.attributes === 'object') {
-                const vals = Object.values(v.attributes).filter(Boolean);
-                if (vals.length > 0) label = String(vals[0]);
-              }
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  disabled={isVarOutOfStock}
-                  className={`${styles.variantChip} ${isSelected ? styles.variantChipActive : ''} ${isVarOutOfStock ? styles.variantChipDisabled : ''}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    handleSelectVariant(v);
-                  }}
-                  title={isVarOutOfStock ? `${label} (Out of stock)` : `${label} - ₹${resolveClientProductPricing({ price: v.price, discountPrice: v.discountPrice, vipPrice: v.vipPrice }, isVip).effectivePrice}`}
-                >
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Real Variant Color Swatches (only rendered if product actually has color variants) */}
         {availableColors.length > 0 && (
           <div className={styles.colorSwatches}>
@@ -435,7 +417,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
           <button 
             className={styles.addToCartBtn}
             disabled={isAdding || isOutOfStock}
-            aria-label={isOutOfStock ? "Out of stock" : "Add to cart"}
+            aria-label={isOutOfStock ? "Out of stock" : needsVariantSelection ? "Select product options" : "Add to cart"}
             onClick={handleAddToCart}
           >
             {isOutOfStock ? (
@@ -444,6 +426,11 @@ function ProductCardComponent({ product, onRemoveFromWishlist }: ProductCardProp
               <>
                 <Check size={15} color="#ffffff" strokeWidth={2.5} />
                 <span className={styles.btnText}>Go to Cart</span>
+              </>
+            ) : needsVariantSelection ? (
+              <>
+                <SlidersHorizontal size={15} color="#ffffff" strokeWidth={2.2} />
+                <span className={styles.btnText}>Select Options</span>
               </>
             ) : (
               <>

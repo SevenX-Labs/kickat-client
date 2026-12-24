@@ -189,6 +189,8 @@ export interface ProductCardData {
   variantId?: string;
   selectedVariantId?: string;
   variantName?: string;
+  /** Variant whose price/image represents the product when it has several variants */
+  defaultVariantId?: string;
   variants?: BackendProductVariant[];
 }
 
@@ -228,135 +230,72 @@ export function resolveClientProductPricing(
   };
 }
 
-export function mapBackendProductToCards(p: BackendProduct): ProductCardData[] {
-  const tags = extractHighlights(p);
+/**
+ * Maps a product to a single listing card. Variants are never listed separately;
+ * the customer picks one on the product detail page.
+ */
+export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
+  const variants = p.type === 'VARIABLE' && Array.isArray(p.variants)
+    ? p.variants.filter((v) => v && v.id)
+    : [];
 
-  // If product is VARIABLE and has variants, create individual variant cards for each variety!
-  if (p.type === 'VARIABLE' && Array.isArray(p.variants) && p.variants.length > 0) {
-    // 1. Deduplicate variants by id and normalized label/name
-    const seenVariantKeys = new Set<string>();
-    const uniqueVariants = p.variants.filter((v) => {
-      if (!v || !v.id) return false;
-      let label = (v.name || '').trim();
-      if (v.attributes && typeof v.attributes === 'object') {
-        const vals = Object.values(v.attributes).filter(Boolean);
-        if (vals.length > 0) {
-          label = String(vals[0]).trim();
-        }
-      }
-      const idKey = v.id;
-      const labelKey = label ? label.toLowerCase() : '';
-      if (seenVariantKeys.has(idKey) || (labelKey && seenVariantKeys.has(`lbl_${labelKey}`))) {
-        return false;
-      }
-      seenVariantKeys.add(idKey);
-      if (labelKey) seenVariantKeys.add(`lbl_${labelKey}`);
-      return true;
-    });
+  // The card shows the default variant's price and image, preferring one that can be bought
+  const displayVariant =
+    variants.find((v) => v.isDefault && v.stock > 0) ||
+    variants.find((v) => v.stock > 0) ||
+    variants.find((v) => v.isDefault) ||
+    variants[0];
+  // With a single variant there is nothing to choose, so the card can act on it directly
+  const onlyVariantId = variants.length === 1 ? variants[0].id : undefined;
 
-    return uniqueVariants.map((v) => {
-      const effectivePrice = v.discountPrice && v.discountPrice > 0 ? v.discountPrice : v.price;
-      const originalPrice = v.discountPrice && v.discountPrice > 0 ? v.price : undefined;
-      const variantImage = v.imageUrl || (v.images && v.images[0]) || p.imageUrl || (p.images && p.images[0]) || '/hero-products/dog_food.png';
+  const priced = displayVariant || p;
+  const hasDiscount = Boolean(priced.discountPrice && priced.discountPrice > 0);
+  const reviewsCount = p.reviewsCount || 0;
+  const rating = displayVariant && reviewsCount === 0 ? 0 : p.rating ?? 0;
 
-      let displayLabel = v.name;
-      if (v.attributes && typeof v.attributes === 'object') {
-        const vals = Object.values(v.attributes).filter(Boolean);
-        if (vals.length > 0) {
-          displayLabel = String(vals[0]);
-        }
-      }
-
-      return {
-        id: p.id,
-        variantId: v.id,
-        selectedVariantId: v.id,
-        variantName: displayLabel,
-        name: `${p.name} – ${displayLabel}`,
-        baseName: p.name,
-        price: effectivePrice,
-        originalPrice,
-        vipPrice: v.vipPrice ?? null,
-        rating: (p.reviewsCount && p.reviewsCount > 0) ? (p.rating ?? 0) : 0,
-        reviewsCount: p.reviewsCount || 0,
-        image: variantImage,
-        mainCategory: p.category?.name || p.category?.slug || 'Pet Care',
-        subCategory: p.petSpecies ? `${p.petSpecies.toLowerCase()} essentials` : 'Essentials',
-        brand: p.brand || 'KickAt',
-        badge: p.isBestSeller ? 'Best Seller' : p.isTrending ? 'Trending' : undefined,
-        tags,
-        description: p.description || p.descriptionTitle || '',
-        slug: p.slug,
-        stock: v.stock,
-        type: p.type,
-        isTopRated: Boolean(p.reviewsCount && p.reviewsCount > 0 && (p.rating || 0) >= 4.7),
-        variants: uniqueVariants,
-      };
-    });
-  }
-
-  const effectivePrice = p.discountPrice && p.discountPrice > 0 ? p.discountPrice : p.price;
-  const originalPrice = p.discountPrice && p.discountPrice > 0 ? p.price : undefined;
-
-  return [{
+  return {
     id: p.id,
-    variantId: undefined,
-    selectedVariantId: undefined,
-    variantName: undefined,
+    variantId: onlyVariantId,
+    selectedVariantId: onlyVariantId,
+    defaultVariantId: displayVariant?.id,
     name: p.name,
     baseName: p.name,
-    price: effectivePrice,
-    originalPrice,
-    vipPrice: p.vipPrice ?? null,
-    rating: p.rating ?? 0,
-    reviewsCount: p.reviewsCount || 0,
-    image: p.imageUrl || (p.images && p.images[0]) || '/hero-products/dog_food.png',
+    price: hasDiscount ? (priced.discountPrice as number) : priced.price,
+    originalPrice: hasDiscount ? priced.price : undefined,
+    vipPrice: priced.vipPrice ?? null,
+    rating,
+    reviewsCount,
+    image:
+      displayVariant?.imageUrl ||
+      displayVariant?.images?.[0] ||
+      p.imageUrl ||
+      p.images?.[0] ||
+      '/hero-products/dog_food.png',
     mainCategory: p.category?.name || p.category?.slug || 'Pet Care',
     subCategory: p.petSpecies ? `${p.petSpecies.toLowerCase()} essentials` : 'Essentials',
     brand: p.brand || 'KickAt',
     badge: p.isBestSeller ? 'Best Seller' : p.isTrending ? 'Trending' : undefined,
-    tags,
+    tags: extractHighlights(p),
     description: p.description || p.descriptionTitle || '',
     slug: p.slug,
-    stock: p.stock,
+    stock: displayVariant ? displayVariant.stock : p.stock,
     type: p.type,
-    isTopRated: (p.rating || 0) >= 4.7,
+    isTopRated: rating >= 4.7,
     variants: p.variants,
-  }];
-}
-
-export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
-  const cards = mapBackendProductToCards(p);
-  return cards[0];
+  };
 }
 
 export function mapBackendProductListToCards(products: BackendProduct[]): ProductCardData[] {
   if (!Array.isArray(products)) return [];
 
-  // 1. Deduplicate source products by ID
   const seenProductIds = new Set<string>();
-  const uniqueProducts = products.filter((p) => {
-    if (!p || !p.id) return false;
-    if (seenProductIds.has(p.id)) return false;
-    seenProductIds.add(p.id);
-    return true;
-  });
-
-  const cards = uniqueProducts.flatMap(mapBackendProductToCards);
-
-  // 2. Strictly deduplicate cards so no variant or product card appears twice
-  const seenCardKeys = new Set<string>();
-  return cards.filter((card) => {
-    const cardKey = card.variantId
-      ? `${card.id}-${card.variantId}`
-      : `${card.id}-${(card.variantName || card.name || 'base').trim().toLowerCase()}`;
-
-    if (seenCardKeys.has(cardKey)) {
-      return false;
-    }
-    seenCardKeys.add(cardKey);
-    return true;
-  });
+  return products
+    .filter((p) => {
+      if (!p || !p.id || seenProductIds.has(p.id)) return false;
+      seenProductIds.add(p.id);
+      return true;
+    })
+    .map(mapBackendProductToCard);
 }
 
 export function transformBackendProduct(bp: BackendProduct) {

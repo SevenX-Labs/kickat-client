@@ -8,7 +8,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { Heart, Star, ShoppingCart, Trash2, Check, SlidersHorizontal } from 'lucide-react';
-import { VariantSelectorModal } from '@/components/shop/VariantSelectorModal/VariantSelectorModal';
 import { BackendProductVariant } from '@/types/product';
 import styles from './HomeProductCard.module.css';
 
@@ -28,6 +27,7 @@ export interface HomeProduct {
   variantId?: string;
   selectedVariantId?: string;
   variantName?: string;
+  defaultVariantId?: string;
   isWishlisted?: boolean;
   stock?: number;
   type?: 'SIMPLE' | 'VARIABLE';
@@ -47,14 +47,14 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
   const [isAdded, setIsAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const [isBuyingNow, setIsBuyingNow] = useState(false);
-  const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
 
   const { addToCart } = useCart();
 
   const productId = product?.id || '';
   const targetVariantId = product.variantId || product.selectedVariantId;
-  const productHref = targetVariantId
-    ? `/product/${productId}?variant=${targetVariantId}`
+  const linkVariantId = targetVariantId || product.defaultVariantId;
+  const productHref = linkVariantId
+    ? `/product/${productId}?variant=${linkVariantId}`
     : `/product/${productId}`;
   const rating = product.rating ?? 0;
   const reviewsCount = product.reviewsCount ?? 0;
@@ -62,7 +62,11 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
   const isVariable = product.type === 'VARIABLE';
   const hasExplicitVariant = Boolean(targetVariantId);
 
-  const isWishlisted = checkIsWishlisted(productId, targetVariantId) || Boolean(product.isWishlisted);
+  // The heart is on if any variant is wishlisted, and toggles that same variant
+  const wishlistVariantId = targetVariantId
+    || product.variants?.find((v) => checkIsWishlisted(productId, v.id))?.id
+    || product.defaultVariantId;
+  const isWishlisted = checkIsWishlisted(productId, wishlistVariantId) || Boolean(product.isWishlisted);
 
   const discountPercent = useMemo(() => {
     if (product.originalPrice && product.originalPrice > product.price) {
@@ -88,8 +92,8 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
       return;
     }
 
-    await toggleWishlist(product, targetVariantId);
-  }, [onRemoveFromWishlist, productId, product, targetVariantId, isAuthenticated, router, toggleWishlist]);
+    await toggleWishlist(product, wishlistVariantId);
+  }, [onRemoveFromWishlist, productId, product, wishlistVariantId, isAuthenticated, router, toggleWishlist]);
 
   const isAddingRef = useRef(false);
 
@@ -104,7 +108,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
     }
 
     if (isVariable && !hasExplicitVariant) {
-      setIsVariantModalOpen(true);
+      window.open(productHref, '_blank', 'noopener,noreferrer');
       return;
     }
 
@@ -188,7 +192,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
       setIsAdding(false);
       isAddingRef.current = false;
     }
-  }, [isAdded, isAdding, isOutOfStock, isVariable, hasExplicitVariant, productId, targetVariantId, product.image, router, addToCart]);
+  }, [isAdded, isAdding, isOutOfStock, isVariable, hasExplicitVariant, productHref, productId, targetVariantId, product.image, router, addToCart]);
 
   const handleBuyNow = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -196,13 +200,13 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
     if (isOutOfStock) return;
 
     if (isVariable && !hasExplicitVariant) {
-      setIsVariantModalOpen(true);
+      window.open(productHref, '_blank', 'noopener,noreferrer');
       return;
     }
 
     const targetUrl = `/checkout/place-order?buyNow=1&productId=${productId}${targetVariantId ? `&variantId=${targetVariantId}` : ''}&qty=1`;
     router.push(targetUrl);
-  }, [isOutOfStock, isVariable, hasExplicitVariant, productId, targetVariantId, router]);
+  }, [isOutOfStock, isVariable, hasExplicitVariant, productHref, productId, targetVariantId, router]);
 
   const handleCardClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -225,16 +229,6 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
 
   return (
     <div className={styles.homeCard} onClick={handleCardClick}>
-      {/* Variant Selector Modal */}
-      {isVariable && !hasExplicitVariant && (
-        <VariantSelectorModal
-          isOpen={isVariantModalOpen}
-          onClose={() => setIsVariantModalOpen(false)}
-          product={product}
-          onAddToCartSuccess={() => setIsAdded(true)}
-        />
-      )}
-
       {/* Product Image Area */}
       <div className={styles.cardImageArea}>
         {product.badge && (
@@ -348,7 +342,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
             <button 
               type="button"
               className={styles.buyNowBtn}
-              onClick={() => setIsVariantModalOpen(true)}
+              onClick={handleAddToCart}
               aria-label="Select product options"
             >
               <SlidersHorizontal size={14} strokeWidth={2.2} />

@@ -691,3 +691,145 @@
   text-decoration: line-through;
   background: #F3F4F6;
 }
+
+/* ── Minimal grid tile (layout="grid") ── */
+.gridCard {
+  position: relative;
+  min-width: 0;
+  padding: 0.75rem;
+  background: #ffffff;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease;
+}
+
+.gridCard:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.gridLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.gridImage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  margin-bottom: 0.75rem;
+}
+
+.gridImageSoldOut {
+  opacity: 0.5;
+}
+
+.gridWishlistBtn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.gridTitle {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-sans), Inter, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #212121;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.gridCard:hover .gridTitle {
+  color: #B45309;
+}
+
+.gridRating {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.gridRatingPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: #15803D;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.gridReviews {
+  font-size: 0.8125rem;
+  color: #6B7280;
+}
+
+.gridPriceRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.5rem;
+}
+
+.gridPrice {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #212121;
+}
+
+.gridOriginalPrice {
+  font-size: 0.8125rem;
+  color: #6B7280;
+  text-decoration: line-through;
+}
+
+.gridDiscount {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #15803D;
+}
+
+.gridVip {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #B45309;
+}
+
+.gridSoldOut {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: #DC2626;
+}
+
+@media (max-width: 640px) {
+  .gridCard {
+    padding: 0.5rem;
+  }
+
+  .gridTitle {
+    font-size: 0.8125rem;
+  }
+
+  .gridPrice {
+    font-size: 0.9375rem;
+  }
+}
