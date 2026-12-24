@@ -1,4 +1,4 @@
-import { api, getAccessToken } from './api';
+import { api, waitForAccessToken } from './api';
 import { enrichProductsWithVariants } from './productService';
 import {
   RecommendedProductsResponse,
@@ -19,7 +19,7 @@ export const recommendationService = {
    * Fetches personalized customer recommendations (or fallback trending/best-sellers if cold start).
    */
   async getRecommended(limit: number = 10): Promise<RecommendedProductsResponse> {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) {
       return { success: false, personalized: false, products: [] };
     }
@@ -47,7 +47,7 @@ export const recommendationService = {
    * Fetches customer's recently viewed products list (newest first).
    */
   async getRecentlyViewed(limit: number = 10): Promise<RecentlyViewedProductsResponse> {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) {
       return { success: false, products: [] };
     }
@@ -76,7 +76,7 @@ export const recommendationService = {
    * Never passes userId.
    */
   async recordSearch(query: string): Promise<void> {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) return;
 
     const trimmed = (query || '').trim();
@@ -98,7 +98,7 @@ export const recommendationService = {
    * Only calls if productId is a valid UUID. Never passes userId.
    */
   async recordView(productId: string): Promise<void> {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) return;
 
     if (!productId || typeof productId !== 'string' || !UUID_V4_REGEX.test(productId)) {

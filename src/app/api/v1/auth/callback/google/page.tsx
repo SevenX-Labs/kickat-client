@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Loader2, CheckCircle2, AlertCircle, ShieldCheck, ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { authService } from "@/services/authService";
+import { safeRedirect } from "@/lib/safeRedirect";
 import { OtpSuccessModal } from "@/components/common/OtpSuccessModal/OtpSuccessModal";
 import styles from "@/app/auth/callback/google/GoogleCallback.module.css";
 
@@ -26,9 +27,7 @@ function GoogleCallbackContent() {
     const processCallback = async () => {
       const errorParam = searchParams.get("error");
       const codeParam = searchParams.get("code");
-      const tokenParam = searchParams.get("token");
-      const isNewUser = searchParams.get("isNewUser") === "true";
-      const customRedirect = searchParams.get("redirect");
+      const redirectPath = safeRedirect(searchParams.get("redirect"), "/account");
 
       if (errorParam) {
         setStatus('error');
@@ -37,28 +36,6 @@ function GoogleCallbackContent() {
           router.push(`/login?error=${encodeURIComponent(errorParam)}`);
         }, 2000);
         return;
-      }
-
-      if (tokenParam) {
-        try {
-          const user = await loginWithToken(tokenParam);
-          setLoggedInUser(user);
-          setStatus('success');
-          const isProfileComplete = Boolean(user?.isProfileComplete || user?.profileCompleted);
-          const redirectTarget = (!isProfileComplete && isNewUser) ? "/onboarding" : (customRedirect || "/account");
-          setTimeout(() => {
-            router.push(redirectTarget);
-          }, 2000);
-          return;
-        } catch (err: any) {
-          const msg = err?.message || "Failed to establish user session.";
-          setStatus('error');
-          setErrorMessage(msg);
-          setTimeout(() => {
-            router.push(`/login?error=${encodeURIComponent(msg)}`);
-          }, 2500);
-          return;
-        }
       }
 
       if (codeParam) {
@@ -72,7 +49,7 @@ function GoogleCallbackContent() {
             setStatus('success');
             
             const isProfileComplete = Boolean(res.user?.isProfileComplete || res.user?.profileCompleted);
-            const redirectTarget = (!isProfileComplete && res.isNewUser) ? "/onboarding" : (customRedirect || "/account");
+            const redirectTarget = (!isProfileComplete && res.isNewUser) ? "/onboarding" : redirectPath;
             setTimeout(() => {
               router.push(redirectTarget);
             }, 2000);
@@ -91,7 +68,7 @@ function GoogleCallbackContent() {
         return;
       }
 
-      const msg = "Authentication code or token missing";
+      const msg = "Authentication code missing";
       setStatus('error');
       setErrorMessage(msg);
       setTimeout(() => {

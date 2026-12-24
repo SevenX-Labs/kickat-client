@@ -5,7 +5,7 @@ import { recommendationService } from '@/services/recommendationService';
 import { ProductRow } from '../ProductRow';
 import { mapBackendProductListToCards } from '@/types/product';
 import { CatalogProduct } from '@/data/categoryData';
-import { getAccessToken } from '@/services/api';
+import { waitForAccessToken } from '@/services/api';
 
 export function RecommendedProducts() {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
@@ -16,7 +16,7 @@ export function RecommendedProducts() {
     let isMounted = true;
 
     async function loadRecommended() {
-      const token = getAccessToken();
+      const token = await waitForAccessToken();
       if (!token) {
         if (isMounted) setIsLoading(false);
         return;

@@ -1,0 +1,4 @@
+Contact: mailto:support@kickat.in
+Expires: 2027-12-23T00:00:00.000Z
+Preferred-Languages: en, hi
+Canonical: https://kickat.in/.well-known/security.txt

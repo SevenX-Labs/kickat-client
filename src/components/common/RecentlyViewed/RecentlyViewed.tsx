@@ -6,7 +6,7 @@ import { userService } from '@/services/userService';
 import { ProductRow } from '../ProductRow';
 import { mapBackendProductListToCards } from '@/types/product';
 import { CatalogProduct } from '@/data/categoryData';
-import { getAccessToken } from '@/services/api';
+import { waitForAccessToken } from '@/services/api';
 
 export function RecentlyViewed() {
   const [products, setProducts] = useState<CatalogProduct[]>([]);
@@ -18,7 +18,7 @@ export function RecentlyViewed() {
     async function loadRecentlyViewed() {
       try {
         setIsLoading(true);
-        const token = getAccessToken();
+        const token = await waitForAccessToken();
 
         // If authenticated, fetch from recommendation API /customer/products/recently-viewed
         if (token) {

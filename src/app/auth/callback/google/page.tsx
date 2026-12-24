@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from 'react';
+import React, { useEffect, useRef, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Loader2, CheckCircle2, AlertCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
+import { authService } from '@/services/authService';
+import { safeRedirect } from '@/lib/safeRedirect';
 import { OtpSuccessModal } from '@/components/common/OtpSuccessModal/OtpSuccessModal';
 import styles from './GoogleCallback.module.css';
 
@@ -18,9 +20,13 @@ function GoogleCallbackContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [authUser, setAuthUser] = useState<any>(null);
 
+  const isProcessingRef = useRef(false);
+
   useEffect(() => {
+    if (isProcessingRef.current) return;
+    isProcessingRef.current = true;
+
     const handleAuth = async () => {
-      const token = searchParams.get('token');
       const isNewUserStr = searchParams.get('isNewUser');
       const errorParam = searchParams.get('error');
 
@@ -33,18 +39,11 @@ function GoogleCallbackContent() {
         return;
       }
 
-      if (!token) {
-        const msg = 'No authentication token provided';
-        setStatus('error');
-        setErrorMessage(msg);
-        setTimeout(() => {
-          router.replace('/login?error=' + encodeURIComponent(msg));
-        }, 2000);
-        return;
-      }
-
       try {
-        const user = await loginWithToken(token);
+        // The API set the HttpOnly refresh cookie before redirecting here. A token
+        // in the URL is ignored: it could sign the visitor in to someone else's account.
+        const res = await authService.refreshToken();
+        const user = await loginWithToken(res.accessToken, res.user);
         setAuthUser(user);
         setStatus('success');
 
@@ -53,7 +52,7 @@ function GoogleCallbackContent() {
           user?.profileCompleted
         );
 
-        const targetRedirect = searchParams.get('redirect') || '/account';
+        const targetRedirect = safeRedirect(searchParams.get('redirect'), '/account');
 
         setTimeout(() => {
           if (!isProfileComplete && isNewUserStr === 'true') {

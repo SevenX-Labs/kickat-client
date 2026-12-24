@@ -9,22 +9,67 @@ let isRefreshing = false;
 let failedQueue: Array<{ resolve: (token: string) => void; reject: (err: any) => void }> = [];
 let onUnauthenticatedHandler: (() => void) | null = null;
 
-export function getAccessToken(): string | null {
-  if (!accessTokenInMemory && typeof window !== 'undefined') {
-    accessTokenInMemory = localStorage.getItem('kickat_access_token');
+// Older builds kept the access token itself here, where any XSS could read it.
+const LEGACY_TOKEN_KEY = 'kickat_access_token';
+// Not a credential: only records that a session probably exists, so requests know
+// to wait for the token to be restored instead of going out as a guest.
+const SESSION_HINT_KEY = 'kickat_has_session';
+
+let resolveAuthReady: () => void = () => {};
+const authReady = new Promise<void>((resolve) => {
+  resolveAuthReady = resolve;
+});
+
+if (typeof window !== 'undefined') {
+  try {
+    if (localStorage.getItem(LEGACY_TOKEN_KEY)) {
+      localStorage.setItem(SESSION_HINT_KEY, '1');
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
+    }
+  } catch {
+    // Storage can be blocked; the refresh cookie still restores the session.
   }
+}
+
+/** The access token lives in memory only; a page load restores it via the HttpOnly refresh cookie. */
+export function getAccessToken(): string | null {
   return accessTokenInMemory;
 }
 
 export function setAccessToken(token: string | null): void {
   accessTokenInMemory = token;
-  if (typeof window !== 'undefined') {
+  if (typeof window === 'undefined') return;
+  try {
     if (token) {
-      localStorage.setItem('kickat_access_token', token);
+      localStorage.setItem(SESSION_HINT_KEY, '1');
     } else {
-      localStorage.removeItem('kickat_access_token');
+      localStorage.removeItem(SESSION_HINT_KEY);
     }
+  } catch {
+    // Storage can be blocked; the in-memory token still works.
   }
+}
+
+/** Called by AuthProvider once the page-load session restore has settled. */
+export function markAuthReady(): void {
+  resolveAuthReady();
+}
+
+/**
+ * Resolves with the access token once any existing session has been restored.
+ * Guests are not delayed.
+ */
+export async function waitForAccessToken(): Promise<string | null> {
+  if (!accessTokenInMemory && typeof window !== 'undefined') {
+    let hasSession = false;
+    try {
+      hasSession = localStorage.getItem(SESSION_HINT_KEY) !== null;
+    } catch {
+      // Treat blocked storage as a guest.
+    }
+    if (hasSession) await authReady;
+  }
+  return accessTokenInMemory;
 }
 
 export function setOnUnauthenticated(handler: () => void): void {
@@ -52,7 +97,18 @@ const processQueue = (error: any, token: string | null = null) => {
  */
 export async function api<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { data, headers, ...customConfig } = options;
-  const token = getAccessToken();
+
+  const isAuthEndpoint =
+    endpoint.includes('/auth/refresh') ||
+    endpoint.includes('/auth/logout') ||
+    endpoint.includes('/auth/logout-all') ||
+    endpoint.includes('/auth/otp/send') ||
+    endpoint.includes('/auth/otp/verify') ||
+    endpoint.includes('/auth/email-otp') ||
+    endpoint.includes('/auth/google');
+
+  // Auth endpoints must not wait: the session restore itself goes through here.
+  const token = isAuthEndpoint ? getAccessToken() : await waitForAccessToken();
 
   const config: RequestInit = {
     ...customConfig,
@@ -78,14 +134,20 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
 
   let response = await fetch(url, config);
 
-  const isAuthEndpoint =
-    endpoint.includes('/auth/refresh') ||
-    endpoint.includes('/auth/logout') ||
-    endpoint.includes('/auth/logout-all') ||
-    endpoint.includes('/auth/otp/send') ||
-    endpoint.includes('/auth/otp/verify') ||
-    endpoint.includes('/auth/email-otp') ||
-    endpoint.includes('/auth/google');
+  // The session restore may have finished while this request was in flight.
+  if (response.status === 401 && !isAuthEndpoint && typeof window !== 'undefined') {
+    await authReady;
+    const restoredToken = getAccessToken();
+    if (restoredToken && restoredToken !== token) {
+      response = await fetch(url, {
+        ...config,
+        headers: {
+          ...(config.headers as Record<string, string>),
+          Authorization: `Bearer ${restoredToken}`,
+        },
+      });
+    }
+  }
 
   // Attempt automatic token refresh on 401 Unauthorized for non-auth endpoints
   if (response.status === 401 && !isAuthEndpoint) {

@@ -197,7 +197,14 @@ export const authService = {
         method: 'POST',
       });
     } catch {
-      // Ignore API error if session already revoked
+      // The access token may simply have expired. Renew it and retry, otherwise
+      // the refresh cookie survives and the next page load signs back in.
+      try {
+        await authService.refreshToken();
+        await api<MessageResponse>('/auth/logout', { method: 'POST' });
+      } catch {
+        // Session already revoked
+      }
     } finally {
       setAccessToken(null);
     }

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { recommendationService } from '@/services/recommendationService';
 import { BackendProduct } from '@/types/product';
 import { RecentlyViewedItem } from '@/types/recommendation';
-import { getAccessToken } from '@/services/api';
+import { waitForAccessToken } from '@/services/api';
 
 export function useRecommended(limit: number = 10) {
   const [products, setProducts] = useState<BackendProduct[]>([]);
@@ -13,7 +13,7 @@ export function useRecommended(limit: number = 10) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchRecommendations = useCallback(async () => {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) {
       setProducts([]);
       setPersonalized(false);
@@ -59,7 +59,7 @@ export function useRecentlyViewed(limit: number = 10) {
   const [error, setError] = useState<string | null>(null);
 
   const fetchRecentlyViewed = useCallback(async () => {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (!token) {
       setProducts([]);
       setLoading(false);

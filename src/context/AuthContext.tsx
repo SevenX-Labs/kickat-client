@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { getAccessToken, setAccessToken, setOnUnauthenticated } from '../services/api';
+import { markAuthReady, setAccessToken, setOnUnauthenticated } from '../services/api';
 import { authService, AuthUser, AuthResponse, SendOtpResponse } from '../services/authService';
 import { SignOutModal } from '@/components/common/SignOutModal/SignOutModal';
 import modalStyles from '@/components/common/SignOutModal/SignOutModal.module.css';
@@ -51,22 +51,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // App Initialization: Token restoration & Silent Auth Check
     const initAuth = async () => {
       try {
-        const storedToken = getAccessToken();
-        if (storedToken) {
-          setAccessTokenState(storedToken);
-          try {
-            const fetchedUser = await authService.getMe();
-            setUser(fetchedUser);
-            setIsLoading(false);
-            return;
-          } catch (err) {
-            console.warn('[AuthContext] Stored token verification failed, attempting refresh...', err);
-            setAccessToken(null);
-            setAccessTokenState(null);
-          }
+        let refreshRes;
+        try {
+          refreshRes = await authService.refreshToken();
+        } finally {
+          // Before getMe(), which itself waits for the session restore.
+          markAuthReady();
         }
-
-        const refreshRes = await authService.refreshToken();
         if (refreshRes.accessToken) {
           setAccessToken(refreshRes.accessToken);
           setAccessTokenState(refreshRes.accessToken);

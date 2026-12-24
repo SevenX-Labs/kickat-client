@@ -1,4 +1,4 @@
-import { api, getAccessToken } from './api';
+import { api, waitForAccessToken } from './api';
 
 export interface RecentlyViewedProduct {
   id: string;
@@ -50,7 +50,7 @@ export const userService = {
     }
 
     // 2. Sync to server if authenticated
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     if (token) {
       try {
         await api('/users/me/recently-viewed', {
@@ -68,7 +68,7 @@ export const userService = {
    * GET /api/v1/users/me/recently-viewed with fallback to local store
    */
   async getRecentlyViewed(): Promise<RecentlyViewedProduct[]> {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
 
     if (token) {
       try {

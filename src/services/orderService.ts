@@ -1,4 +1,4 @@
-import { api, getAccessToken } from './api';
+import { api, waitForAccessToken } from './api';
 import { CONFIG } from '../constants/config';
 
 export interface OrderItem {
@@ -409,7 +409,7 @@ export const orderService = {
    * Download generated PDF invoice
    */
   async downloadInvoicePdf(id: string, orderNumber?: string) {
-    const token = getAccessToken();
+    const token = await waitForAccessToken();
     const cleanId = id.trim();
     const url = `${CONFIG.API_BASE_URL}/orders/${cleanId}/invoice/pdf`;
     const res = await fetch(url, {

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { safeRedirect } from '@/lib/safeRedirect';
 import Image from "next/image";
 import Link from "next/link";
 import { 
@@ -39,7 +40,7 @@ function LoginContent() {
   // If already authenticated and not showing success modal, redirect
   useEffect(() => {
     if (isAuthenticated && !isSuccessModalOpen) {
-      const redirectTo = searchParams.get("redirect") || "/";
+      const redirectTo = safeRedirect(searchParams.get("redirect"), "/");
       const isProfileComplete = Boolean(
         user?.isProfileComplete ||
         user?.profileCompleted ||
@@ -178,7 +179,7 @@ function LoginContent() {
       const res = await verifyMobileOtp(phoneNumber, otpCode);
       if (res.success) {
         setIsSuccessModalOpen(true);
-        const redirectTo = searchParams.get("redirect") || "/";
+        const redirectTo = safeRedirect(searchParams.get("redirect"), "/");
 
         const isProfileComplete = Boolean(
           res.user?.isProfileComplete ||
