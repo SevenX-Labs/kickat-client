@@ -435,12 +435,6 @@
   width: 100%;
 }
 
-.thumbLink {
-  text-decoration: none;
-  flex-shrink: 0;
-  display: block;
-}
-
 .thumbStack {
   position: relative;
   flex-shrink: 0;

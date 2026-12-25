@@ -595,7 +595,7 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
 
                     {/* Row 3: Product Row (Thumbnail on left, Title + Variant/Qty on right) */}
                     <div className={styles.cardBody}>
-                      <div className={styles.thumbLink}>
+                      <div className={styles.thumbStack}>
                         <div className={styles.thumb}>
                           <SafeImage
                             src={order.items[0]?.image || '/hero-products/dog_food.png'}
