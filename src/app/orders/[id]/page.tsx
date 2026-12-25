@@ -126,7 +126,7 @@ function buildLifecycleTimeline(order: any, tracking: any, refundAudits: any[] =
         ];
 
     const hadShipment = Boolean(order?.trackingNumber || order?.shiprocketShipmentId);
-    const courierName = tracking?.courierPartner || order?.courierPartner || 'Ekart';
+    const courierName = tracking?.courierPartner || order?.courierPartner || 'the courier';
 
     const steps: any[] = [
       ...baseSteps,
@@ -274,7 +274,7 @@ function buildLifecycleTimeline(order: any, tracking: any, refundAudits: any[] =
         isCompleted: isPickupDone,
         isCurrent: isPickupDone && !isReceivedOrBeyond,
         description: latestReturn.returnAwb
-          ? `Courier: ${latestReturn.courierPartner || 'Ekart'} • Return AWB: ${latestReturn.returnAwb}`
+          ? `Courier: ${latestReturn.courierPartner || 'Delhivery'} • Return AWB: ${latestReturn.returnAwb}`
           : 'Courier pickup will be scheduled shortly.',
       },
       {
@@ -1214,12 +1214,9 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 </div>
               </div>
 
-              {(tracking?.trackingUrl || order.trackingNumber) && (
+              {tracking?.trackingUrl && (
                 <a
-                  href={
-                    tracking?.trackingUrl ||
-                    `https://app.elite.ekartlogistics.in/track/${encodeURIComponent(order.trackingNumber || "")}`
-                  }
+                  href={tracking.trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={styles.carrierPortalBtn}

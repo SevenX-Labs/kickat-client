@@ -237,7 +237,7 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
                   <div className={styles.timelineTitle}>Reverse Pickup Scheduled</div>
                   <div className={styles.timelineDesc}>
                     {returnRecord.returnAwb
-                      ? `Courier: ${returnRecord.courierPartner || 'Ekart'} • Return AWB: ${returnRecord.returnAwb}`
+                      ? `Courier: ${returnRecord.courierPartner || 'Delhivery'} • Return AWB: ${returnRecord.returnAwb}`
                       : isPickupScheduled
                       ? 'Courier pickup scheduled from your delivery address.'
                       : 'Reverse pickup will be scheduled shortly.'}
