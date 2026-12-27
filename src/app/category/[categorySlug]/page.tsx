@@ -1,7 +1,8 @@
 import { Metadata } from 'next';
 import { PageData } from '@/components/common/PageData';
+import { notFound } from 'next/navigation';
 import { CategoryExplorer } from '@/components/shop/CategoryExplorer';
-import { explorerData, mainCategoryParams } from '@/server/pageData';
+import { mainCategoryData, mainCategoryParams } from '@/server/pageData';
 import { loadCategory } from '@/server/publicApi';
 
 interface PageProps {
@@ -35,8 +36,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function CategoryPage({ params }: PageProps) {
   const { categorySlug } = await params;
 
+  const data = await mainCategoryData(categorySlug);
+  if (!data) notFound();
+
   return (
-    <PageData entries={await explorerData(categorySlug)}>
+    <PageData entries={data}>
       <CategoryExplorer initialMainCat={categorySlug} />
     </PageData>
   );

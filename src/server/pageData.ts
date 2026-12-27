@@ -31,7 +31,13 @@ export async function homeData(): Promise<PageDataEntry[]> {
   );
 }
 
-/** A main category. Its products are shown only if it has no subcategories. */
+/** Null if there is no such category. Its products are shown only if it has no subcategories. */
+export async function mainCategoryData(slug: string): Promise<PageDataEntry[] | null> {
+  // The page itself also knows "all"
+  if (slug !== 'all' && !(await loadCategory(slug.toLowerCase()))) return null;
+  return explorerData(slug);
+}
+
 export async function explorerData(mainSlug?: string): Promise<PageDataEntry[]> {
   const tree = await loadCategoryTree();
   const entries: PageDataEntry[] = [[publicKeys.categoryTree, tree]];
@@ -51,20 +57,21 @@ export async function relatedData(productId: string): Promise<PageDataEntry[]> {
   return related.length > 0 ? [[[GUEST_KEY, ...productKeys.related(productId, RELATED_LIMIT)], related]] : [];
 }
 
-/** Null if there is no such category. */
+/** Null if one of the two categories does not exist. */
 export async function subcategoryData(categorySlug: string, subcategorySlug: string): Promise<PageDataEntry[] | null> {
-  const [tree, category] = await Promise.all([loadCategoryTree(), loadCategory(subcategorySlug)]);
-  // An unknown subcategory shows the products of its main category
-  const shown = category ?? tree.find((c) => c.slug.toLowerCase() === categorySlug.toLowerCase());
-  if (!shown) return null;
+  const [tree, main, category] = await Promise.all([
+    loadCategoryTree(),
+    loadCategory(categorySlug.toLowerCase()),
+    loadCategory(subcategorySlug),
+  ]);
+  if (!main || !category) return null;
 
-  const productsSlug = category ? subcategorySlug : shown.slug;
   return [
     [publicKeys.categoryTree, tree],
     [publicKeys.category(subcategorySlug), category],
     [
-      [GUEST_KEY, ...productKeys.category(productsSlug, LISTING_QUERY)],
-      await loadCategoryProducts(productsSlug, LISTING_QUERY),
+      [GUEST_KEY, ...productKeys.category(subcategorySlug, LISTING_QUERY)],
+      await loadCategoryProducts(subcategorySlug, LISTING_QUERY),
     ],
   ];
 }
