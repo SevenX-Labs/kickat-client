@@ -70,7 +70,7 @@ function HeroComponent() {
             <div className={styles.pillAvatars}>
               <span className={styles.avatarEmoji} role="img" aria-label="Dog">🐶</span>
               <span className={styles.avatarEmoji} role="img" aria-label="Cat">🐱</span>
-              <span className={styles.avatarEmoji} role="img" aria-label="Rabbit">🐰</span>
+              <span className={styles.avatarEmoji} role="img" aria-label="Fish">🐠</span>
               <span className={styles.avatarEmoji} role="img" aria-label="Bird">🐦</span>
             </div>
             <span className={styles.pillText}>Trusted by 5 Lakh+ Pet Parents</span>
