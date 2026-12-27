@@ -26,6 +26,13 @@ describe('mapBackendProductListToCards', () => {
     expect(card).toMatchObject({ defaultVariantId: 'large', price: 200, stock: 5 });
   });
 
+  it('has no rating until there is a review', () => {
+    const rated = (reviewsCount: number) =>
+      mapBackendProductListToCards([product({ type: 'SIMPLE', rating: 4.5, reviewsCount })])[0].rating;
+    expect(rated(0)).toBe(0);
+    expect(rated(2)).toBe(4.5);
+  });
+
   it('uses the only variant directly', () => {
     const [card] = mapBackendProductListToCards([product({ variants: [variant('one')] })]);
     expect(card.variantId).toBe('one');

@@ -13,8 +13,9 @@ function toCard(item: RecentlyViewedProduct): CatalogProduct {
     price: Number(item.discountPrice ?? item.price ?? 0),
     originalPrice: item.discountPrice ? Number(item.price) : undefined,
     vipPrice: item.vipPrice ?? null,
-    rating: Number(item.rating) || 4.8,
-    reviewsCount: 24,
+    // The number of reviews is not saved in this browser, so show no stars
+    rating: 0,
+    reviewsCount: 0,
     image: item.imageUrl || '/hero-products/dog_food.png',
     mainCategory: 'Recently Viewed',
     subCategory: 'Essentials',

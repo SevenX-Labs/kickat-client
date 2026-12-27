@@ -251,7 +251,8 @@ export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
   const priced = displayVariant || p;
   const hasDiscount = Boolean(priced.discountPrice && priced.discountPrice > 0);
   const reviewsCount = p.reviewsCount || 0;
-  const rating = displayVariant && reviewsCount === 0 ? 0 : p.rating ?? 0;
+  // Products start with a default rating of 4.5, which is not a customer's opinion
+  const rating = reviewsCount === 0 ? 0 : p.rating ?? 0;
 
   return {
     id: p.id,

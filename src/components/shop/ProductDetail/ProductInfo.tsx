@@ -402,11 +402,6 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
             </>
           ) : (
             <div className={styles.noReviewsGroup}>
-              <div className={styles.starsGroupEmpty}>
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} size={12} fill="none" color="#C2B8AA" strokeWidth={1.5} />
-                ))}
-              </div>
               <span className={styles.reviewsCountText}>No reviews yet</span>
             </div>
           )}
