@@ -123,7 +123,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
     isAddingRef.current = true;
     setIsAdding(true);
     try {
-      await addToCart(productId, targetVariantId, 1);
+      await addToCart(productId, targetVariantId, 1, isPriceWaiting ? undefined : effectivePrice);
       setIsAdded(true);
 
       setTimeout(() => {
@@ -199,7 +199,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
       setIsAdding(false);
       isAddingRef.current = false;
     }
-  }, [isAdded, isAdding, isOutOfStock, isVariable, hasExplicitVariant, productHref, productId, targetVariantId, product.image, router, addToCart]);
+  }, [isAdded, isAdding, isOutOfStock, isVariable, hasExplicitVariant, productHref, productId, targetVariantId, product.image, router, addToCart, isPriceWaiting, effectivePrice]);
 
   const handleBuyNow = useCallback((e: React.MouseEvent) => {
     e.preventDefault();

@@ -219,6 +219,20 @@ function CheckoutPageContent() {
     return cartItems || [];
   }, [isBuyNowSession, buyNowItemForDisplay, cartItems]);
 
+  const fetchCheckout = useCallback(
+    () =>
+      checkoutService.getCheckout(
+        isBuyNowParam && buyNowProductId
+          ? {
+              buyNowProductId,
+              buyNowVariantId,
+              buyNowQuantity: buyNowQty,
+            }
+          : undefined,
+      ),
+    [isBuyNowParam, buyNowProductId, buyNowVariantId, buyNowQty],
+  );
+
   // 1. Load Checkout Session
   const loadCheckoutSession = useCallback(async () => {
     if (!isAuthenticated && !authLoading) {
@@ -229,15 +243,7 @@ function CheckoutPageContent() {
     try {
       setIsCheckoutLoading(true);
       setCheckoutError(null);
-      const res = await checkoutService.getCheckout(
-        isBuyNowParam && buyNowProductId
-          ? {
-              buyNowProductId,
-              buyNowVariantId,
-              buyNowQuantity: buyNowQty,
-            }
-          : undefined,
-      );
+      const res = await fetchCheckout();
       setCheckoutData(res);
 
       const addrs = res.addresses || [];
@@ -256,7 +262,7 @@ function CheckoutPageContent() {
     } finally {
       setIsCheckoutLoading(false);
     }
-  }, [isAuthenticated, authLoading, isBuyNowParam, buyNowProductId, buyNowVariantId, buyNowQty]);
+  }, [isAuthenticated, authLoading, fetchCheckout]);
 
   useEffect(() => {
     if (!authLoading) {
@@ -517,6 +523,21 @@ function CheckoutPageContent() {
     const idempotencyKey = idempotencyKeyRef.current;
 
     try {
+      // The order gets today's prices, which can differ from the total on this page. An order
+      // that already waits for its payment keeps its price.
+      if (!pendingOrderId) {
+        const latest = await fetchCheckout();
+        const shownTotal = checkoutData?.summary?.grandTotal;
+        if (shownTotal !== undefined && latest.summary.grandTotal !== shownTotal) {
+          setCheckoutData(latest);
+          void refreshCart();
+          setOrderError(
+            `The total has changed from ₹${shownTotal.toLocaleString('en-IN')} to ₹${latest.summary.grandTotal.toLocaleString('en-IN')} because a price or fee was updated. Please check it and place your order again.`,
+          );
+          return false;
+        }
+      }
+
       const cleanUpiId = selectedPaymentMethod === 'UPI' ? (upiId.trim() || 'qr@razorpay') : undefined;
 
       const orderPayload: PlaceOrderDto = {

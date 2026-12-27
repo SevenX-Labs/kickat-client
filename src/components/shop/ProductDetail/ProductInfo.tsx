@@ -323,7 +323,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
     const buttonElem = e.currentTarget;
     setIsAdding(true);
     try {
-      await addToCart(product.id, selectedVariant?.id, quantity);
+      await addToCart(product.id, selectedVariant?.id, quantity, isPriceWaiting ? undefined : effectivePrice);
       animateFlyToCart(buttonElem);
       setHasAdded(true);
     } catch (err: any) {

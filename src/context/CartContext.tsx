@@ -1,9 +1,11 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { cartService } from '@/services/cartService';
 import { CartResponse, CartItem, CartSummary, BuyNowResponse } from '@/types/cart';
 import { useAuth } from '@/context/AuthContext';
+import { isProductQuery } from '@/lib/queryKeys';
 
 export interface CartContextType {
   cart: CartResponse | null;
@@ -15,7 +17,8 @@ export interface CartContextType {
   error: string | null;
   guestSessionId: string | null;
   refreshCart: () => Promise<void>;
-  addToCart: (productId: string, variantId?: string, quantity?: number) => Promise<void>;
+  /** `shownPrice` is the price on the page; the customer is told if it is no longer right. */
+  addToCart: (productId: string, variantId?: string, quantity?: number, shownPrice?: number) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
   removeItem: (itemId: string) => Promise<void>;
   buyNow: (productId: string, variantId?: string, quantity?: number) => Promise<BuyNowResponse>;
@@ -186,7 +189,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Add Item to Cart (Auth or Guest)
   const isAddingToCartRef = useRef<boolean>(false);
-  const addToCart = async (productId: string, variantId?: string, quantity: number = 1) => {
+  const queryClient = useQueryClient();
+  /** The page shows an old price or stock */
+  const reloadProducts = () => void queryClient.invalidateQueries({ predicate: isProductQuery });
+
+  const addToCart = async (productId: string, variantId?: string, quantity: number = 1, shownPrice?: number) => {
     if (quantity <= 0) return;
     if (isAddingToCartRef.current) return;
     isAddingToCartRef.current = true;
@@ -205,7 +212,18 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('cart-item-added'));
       }
+      const added = updatedCart.items?.find(
+        (item) => item.productId === productId && (item.variantId ?? undefined) === (variantId ?? undefined),
+      );
+      if (added && shownPrice !== undefined && added.unitPrice !== shownPrice) {
+        reloadProducts();
+        alert(
+          `The price of ${added.product.name} has changed from ₹${shownPrice.toLocaleString('en-IN')} to ₹${added.unitPrice.toLocaleString('en-IN')}. Your cart has the new price.`,
+        );
+      }
     } catch (err: any) {
+      // For example out of stock
+      reloadProducts();
       console.error('[CartContext] Add to cart failed:', err);
       setError(err?.message || 'Could not add item to cart');
       throw err;

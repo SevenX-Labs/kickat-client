@@ -147,7 +147,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
     setIsAdding(true);
 
     try {
-      await addToCart(product.id, specificVariantId, 1);
+      await addToCart(product.id, specificVariantId, 1, isPriceWaiting ? undefined : currentPrice);
       setIsAdded(true);
 
       const startElem = e.currentTarget as HTMLElement;
@@ -218,7 +218,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
       setIsAdding(false);
       isAddingRef.current = false;
     }
-  }, [isAdded, isAdding, isOutOfStock, needsVariantSelection, productHref, product.id, specificVariantId, activeImage, router, addToCart]);
+  }, [isAdded, isAdding, isOutOfStock, needsVariantSelection, productHref, product.id, specificVariantId, activeImage, router, addToCart, isPriceWaiting, currentPrice]);
 
   const handleCardClick = (e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
