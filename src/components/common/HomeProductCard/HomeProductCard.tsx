@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useMemo, useRef, memo } from 'react';
 import SafeImage from '@/components/ui/SafeImage';
-import Link from 'next/link';
+import { ProductLink } from '@/components/common/ProductLink';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
@@ -108,7 +108,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
     }
 
     if (isVariable && !hasExplicitVariant) {
-      window.open(productHref, '_blank', 'noopener,noreferrer');
+      router.push(productHref);
       return;
     }
 
@@ -200,7 +200,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
     if (isOutOfStock) return;
 
     if (isVariable && !hasExplicitVariant) {
-      window.open(productHref, '_blank', 'noopener,noreferrer');
+      router.push(productHref);
       return;
     }
 
@@ -223,7 +223,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
       return;
     }
     if (productId) {
-      window.open(productHref, '_blank', 'noopener,noreferrer');
+      router.push(productHref);
     }
   };
 
@@ -269,7 +269,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
           </button>
         )}
 
-        <Link href={productHref} target="_blank" rel="noopener noreferrer" prefetch={true} className={styles.cardImageLink}>
+        <ProductLink href={productHref} className={styles.cardImageLink}>
           <SafeImage
             src={product.image}
             productName={product.name}
@@ -280,7 +280,7 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
             className={styles.cardImage}
             style={{ objectFit: 'contain' }}
           />
-        </Link>
+        </ProductLink>
       </div>
 
       {/* Card Details Area */}
@@ -291,9 +291,9 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
         </div>
 
         {/* Product Title */}
-        <Link href={productHref} target="_blank" rel="noopener noreferrer" prefetch={true} className={styles.cardTitleLink}>
+        <ProductLink href={productHref} className={styles.cardTitleLink}>
           <h3 className={styles.cardTitle} title={product.name}>{product.name}</h3>
-        </Link>
+        </ProductLink>
 
         {/* Rating Row */}
         {reviewsCount > 0 && rating > 0 && (

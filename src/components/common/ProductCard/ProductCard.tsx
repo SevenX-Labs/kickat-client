@@ -5,7 +5,7 @@ import { wishlistService } from '@/services/wishlistService';
 import { useAuth } from '@/context/AuthContext';
 import Image from 'next/image';
 import SafeImage from '@/components/ui/SafeImage';
-import Link from 'next/link';
+import { ProductLink } from '@/components/common/ProductLink';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
@@ -137,7 +137,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
     }
 
     if (needsVariantSelection) {
-      window.open(productHref, '_blank', 'noopener,noreferrer');
+      router.push(productHref);
       return;
     }
 
@@ -234,7 +234,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
     ) {
       return;
     }
-    window.open(productHref, '_blank', 'noopener,noreferrer');
+    router.push(productHref);
   };
 
   if (layout === 'grid') {
@@ -250,7 +250,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
           <Heart size={20} strokeWidth={0} fill={isWishlisted ? '#F99205' : '#C9C9C9'} />
         </button>
 
-        <Link href={productHref} target="_blank" rel="noopener noreferrer" className={styles.gridLink}>
+        <ProductLink href={productHref} className={styles.gridLink}>
           <div className={`${styles.gridImage} ${isOutOfStock ? styles.gridImageSoldOut : ''}`}>
             <SafeImage
               src={activeImage}
@@ -284,7 +284,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
           </div>
 
           {isOutOfStock && <span className={styles.gridSoldOut}>Out of stock</span>}
-        </Link>
+        </ProductLink>
       </div>
     );
   }
@@ -327,7 +327,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
           </button>
         )}
 
-        <Link href={productHref} target="_blank" rel="noopener noreferrer" prefetch={true} className={styles.cardImageLink}>
+        <ProductLink href={productHref} className={styles.cardImageLink}>
           <SafeImage
             src={activeImage}
             productName={product.name}
@@ -338,14 +338,14 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
             className={styles.cardImage}
             style={{ objectFit: 'contain' }}
           />
-        </Link>
+        </ProductLink>
       </div>
 
       {/* Middle Details Column */}
       <div className={styles.cardInfo}>
-        <Link href={productHref} target="_blank" rel="noopener noreferrer" prefetch={true} className={styles.cardTitleLink}>
+        <ProductLink href={productHref} className={styles.cardTitleLink}>
           <h3 className={styles.cardTitle}>{product.name}</h3>
-        </Link>
+        </ProductLink>
         
         {/* Rating Row (only shown when there are genuine verified reviews) */}
         {reviewsCount > 0 && rating > 0 && (

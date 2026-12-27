@@ -16,6 +16,7 @@ import { recommendationService } from "@/services/recommendationService";
 import { productService } from "@/services/productService";
 import { transformBackendProduct } from "@/types/product";
 import { useAuth } from "@/context/AuthContext";
+import { canGoBackInSite } from "@/lib/scrollHistory";
 import styles from "./ProductDetail.module.css";
 
 export interface ProductVariant {
@@ -177,7 +178,7 @@ export function ProductDetail({ product: initialProduct, isLoading, initialVaria
   }, [product]);
 
   const handleBackNavigation = () => {
-    if (typeof window !== 'undefined' && document.referrer && document.referrer.includes(window.location.host)) {
+    if (canGoBackInSite()) {
       window.history.back();
     } else if (product.categorySlug) {
       router.push(`/category/${product.categorySlug}`);

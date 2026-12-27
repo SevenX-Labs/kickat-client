@@ -3,7 +3,6 @@ import { Geist, Geist_Mono, Lora, Fraunces, IBM_Plex_Mono } from "next/font/goog
 import { Navbar } from "@/components/common/Navbar";
 import { BottomNav } from "@/components/common/BottomNav";
 import { SmoothScrollProvider } from "@/components/common/SmoothScrollProvider";
-import { SplashScreen } from "@/components/common/SplashScreen";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
@@ -62,7 +61,6 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${fraunces.variable} ${ibmPlexMono.variable} antialiased`}
     >
       <body className="flex flex-col min-h-screen">
-        <SplashScreen />
         <AuthProvider>
           <WishlistProvider>
             <CartProvider>

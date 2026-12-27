@@ -1,17 +1,43 @@
 "use client";
 
-import { ReactNode, useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { ReactNode, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { followHash } from '@/lib/followHash';
+import { restoreScroll } from '@/lib/restoreScroll';
+import {
+  currentEntryKey,
+  currentUrl,
+  getScrollPosition,
+  saveScrollPosition,
+} from '@/lib/scrollHistory';
 
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
-  const lenisRef = useRef<Lenis | null>(null);
-  const stopFollowingRef = useRef<(() => void) | null>(null);
-  const pathname = usePathname();
+  return (
+    <>
+      {/* useSearchParams would otherwise stop static pages from being prerendered */}
+      <Suspense fallback={null}>
+        <SmoothScroll />
+      </Suspense>
+      {children}
+    </>
+  );
+}
 
-  useEffect(() => {
+function SmoothScroll() {
+  const lenisRef = useRef<Lenis | null>(null);
+  /** Stops whatever is currently steering the page: a #section glide or a scroll restore */
+  const stopFollowingRef = useRef<(() => void) | null>(null);
+  /** The history entry whose content is on screen */
+  const shownRef = useRef<{ pathname: string; url: string; entryKey: string } | null>(null);
+  /** Set between a Back/Forward press and the moment its page is on screen */
+  const poppedUrlRef = useRef<string | null>(null);
+  const isRestoringRef = useRef(false);
+  const pathname = usePathname();
+  const search = useSearchParams().toString();
+
+  useLayoutEffect(() => {
     // Disable browser scroll restoration to prevent jumping down on refresh
     if ('scrollRestoration' in history) {
       history.scrollRestoration = 'manual';
@@ -60,19 +86,55 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       }
       lenis.destroy();
       lenisRef.current = null;
+      shownRef.current = null;
     };
   }, []);
 
-  // On route / pathname change, go to the URL's #section if it has one, otherwise reset scroll position & update Lenis page height dimensions
+  // Remember the scroll position of the entry on screen, and notice Back / Forward
   useEffect(() => {
+    const handleScroll = () => {
+      if (!shownRef.current || poppedUrlRef.current !== null || isRestoringRef.current) return;
+      saveScrollPosition(shownRef.current.entryKey, window.scrollY);
+    };
+    const handlePopState = () => {
+      // Moving between #sections of one page is handled by hashchange below
+      if (shownRef.current && currentUrl() !== shownRef.current.url) {
+        poppedUrlRef.current = currentUrl();
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  // When the page on screen changes: Back / Forward returns to where the customer was,
+  // a new page starts at its #section or at the top, and new filters keep the position.
+  useLayoutEffect(() => {
     if (!lenisRef.current) return;
 
     const lenis = lenisRef.current;
-    window.scrollTo(0, 0);
-    lenis.scrollTo(0, { immediate: true });
+    const previous = shownRef.current;
+    const url = currentUrl();
+    const isBackOrForward = poppedUrlRef.current === url;
+    poppedUrlRef.current = null;
+    shownRef.current = { pathname, url, entryKey: currentEntryKey() };
 
-    if (window.location.hash) {
-      stopFollowingRef.current = followHash(lenis, window.location.hash);
+    if (isBackOrForward) {
+      isRestoringRef.current = true;
+      const stopRestoring = restoreScroll(lenis, getScrollPosition(shownRef.current.entryKey), () => {
+        isRestoringRef.current = false;
+      });
+      stopFollowingRef.current = stopRestoring;
+    } else if (previous?.pathname !== pathname) {
+      window.scrollTo(0, 0);
+      lenis.scrollTo(0, { immediate: true, force: true });
+      if (window.location.hash) {
+        stopFollowingRef.current = followHash(lenis, window.location.hash);
+      }
     }
 
     const t1 = setTimeout(() => lenis.resize(), 50);
@@ -84,11 +146,16 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       clearTimeout(t2);
       clearTimeout(t3);
       stopFollowingRef.current?.();
+      stopFollowingRef.current = null;
     };
-  }, [pathname]);
+  }, [pathname, search]);
 
   // Links to a #section of the current page: glide there instead of letting the router jump
   useEffect(() => {
+    const trackEntry = () => {
+      if (shownRef.current) shownRef.current.entryKey = currentEntryKey();
+    };
+
     const follow = (hash: string) => {
       if (!lenisRef.current) return;
       stopFollowingRef.current?.();
@@ -104,11 +171,15 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       // next/link skips its own navigation once the event is prevented
       e.preventDefault();
       if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+      trackEntry();
       follow(link.hash);
     };
 
     // Browser back / forward between sections of the same page
     const handleHashChange = () => {
+      // Another page's Back / Forward is on its way; its own effect takes over
+      if (poppedUrlRef.current !== null) return;
+      trackEntry();
       if (location.hash) {
         follow(location.hash);
       } else {
@@ -170,5 +241,5 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <>{children}</>;
+  return null;
 }
