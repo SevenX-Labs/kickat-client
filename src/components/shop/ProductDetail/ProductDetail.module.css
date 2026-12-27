@@ -115,6 +115,7 @@
   position: sticky;
   top: 7rem;
   align-self: flex-start;
+  z-index: 20;
 }
 
 @media (max-width: 960px) {
