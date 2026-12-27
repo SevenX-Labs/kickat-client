@@ -56,6 +56,17 @@ describe('dropOtherCustomers', () => {
     expect(client.getQueryCache().getAll()).toHaveLength(1);
   });
 
+  it('keeps guest products after login, but not what the guest did', () => {
+    const client = new QueryClient();
+    client.setQueryData([GUEST_KEY, 'products', 'trending'], []);
+    client.setQueryData([GUEST_KEY, 'product', 'p1'], {});
+    client.setQueryData([GUEST_KEY, 'recently-viewed', 4], []);
+
+    dropOtherCustomers(client, VIP);
+
+    expect(client.getQueryCache().getAll().map((q) => q.queryKey[1])).toEqual(['products', 'product']);
+  });
+
   it('ignores a VIP answer that arrives after logout', async () => {
     const client = new QueryClient();
     let answer: (value: typeof response) => void = () => {};

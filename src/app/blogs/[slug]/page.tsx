@@ -1,11 +1,9 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Clock, Calendar, User, Tag, AlertCircle, Loader2, Lightbulb, CheckCircle2 } from "lucide-react";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Clock, Calendar, User, Tag, Lightbulb, CheckCircle2 } from "lucide-react";
 import { Footer } from "@/components/common/Footer";
-import { blogService } from "@/services/blogService";
-import { BlogPost } from "@/types/blog";
+import { BLOGS_QUERY } from "@/lib/queryKeys";
+import { loadBlog, loadBlogs } from "@/server/publicApi";
 import SafeImage from "@/components/ui/SafeImage";
 
 // Inline markdown formatting (bold)
@@ -28,72 +26,23 @@ interface SingleBlogPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export default function SingleBlogPage({ params }: SingleBlogPageProps) {
-  const resolvedParams = React.use(params);
-  const slug = resolvedParams.slug;
+/** The newest articles are made ready in advance, any other on its first visit */
+export async function generateStaticParams() {
+  const { data, blogs } = await loadBlogs(BLOGS_QUERY);
+  return (data ?? blogs ?? []).map(({ slug }) => ({ slug }));
+}
 
-  const [blog, setBlog] = useState<BlogPost | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    async function loadArticle() {
-      if (!slug) return;
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await blogService.getBlogBySlug(slug);
-        if (res && res.success && res.blog) {
-          setBlog(res.blog);
-        } else {
-          setError("Article not found.");
-        }
-      } catch (err: any) {
-        console.error("Failed to load article from server:", err);
-        setError("The requested article could not be found or has not been published yet.");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadArticle();
-  }, [slug]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex flex-col font-sans bg-[#FAF6F0] text-[#1A1612]">
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-16 text-center">
-          <Loader2 size={36} className="animate-spin mx-auto text-[#F99205] mb-4" />
-          <p className="text-sm font-semibold text-[#888276]">Loading article content...</p>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
-  if (error || !blog) {
-    return (
-      <div className="min-h-screen flex flex-col font-sans bg-[#FAF6F0] text-[#1A1612]">
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-16 text-center">
-          <AlertCircle size={44} className="mx-auto text-red-500 mb-4" />
-          <h1 className="text-2xl font-bold mb-2">Article Not Found</h1>
-          <p className="text-sm text-[#78746D] mb-6">{error || "The requested journal article does not exist."}</p>
-          <Link
-            href="/blogs"
-            className="inline-flex items-center gap-2 px-6 py-3 bg-[#1A1612] text-white rounded-xl text-xs font-bold hover:bg-[#F99205] transition-colors"
-          >
-            <ArrowLeft size={16} /> Back to KickAt Journal
-          </Link>
-        </main>
-        <Footer />
-      </div>
-    );
-  }
+export default async function SingleBlogPage({ params }: SingleBlogPageProps) {
+  const { slug } = await params;
+  const blog = await loadBlog(slug);
+  if (!blog) notFound();
 
   const formattedDate = blog?.publishedAt
     ? new Date(blog.publishedAt).toLocaleDateString("en-IN", {
         day: "numeric",
         month: "long",
         year: "numeric",
+        timeZone: "Asia/Kolkata",
       })
     : "Recently Published";
 

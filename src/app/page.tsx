@@ -1,100 +1,11 @@
-"use client";
+import { HydrationBoundary } from '@tanstack/react-query';
+import { HomePage } from '@/components/home/HomePage';
+import { homeData } from '@/server/pageData';
 
-import dynamic from 'next/dynamic';
-import { Hero } from "@/components/common/Hero";
-import { ShopByCategory } from "@/components/common/ShopByCategory";
-import { ProductRow } from "@/components/common/ProductRow";
-import { TrustStrip } from "@/components/common/TrustStrip";
-import { useProductRow } from '@/hooks/queries';
-import { mapBackendProductListToCards } from '@/types/product';
-import { CatalogProduct } from '@/data/categoryData';
-
-// Dynamic code-splitting for below-the-fold components
-const WhyKickat = dynamic(() => import("@/components/common/WhyKickat").then(mod => mod.WhyKickat));
-const RecommendedProducts = dynamic(() => import("@/components/common/RecommendedProducts").then(mod => mod.RecommendedProducts));
-const RecentlyViewed = dynamic(() => import("@/components/common/RecentlyViewed").then(mod => mod.RecentlyViewed));
-const CustomerReviews = dynamic(() => import("@/components/common/CustomerReviews").then(mod => mod.CustomerReviews));
-const FAQ = dynamic(() => import("@/components/common/FAQ").then(mod => mod.FAQ));
-const Footer = dynamic(() => import("@/components/common/Footer").then(mod => mod.Footer));
-
-/** The rows load at the same time and each appears as soon as it is ready. */
-function useHomeRow(row: 'best-sellers' | 'trending' | 'new-arrivals'): CatalogProduct[] {
-  const { data = [] } = useProductRow(row, 4);
-  return mapBackendProductListToCards(data) as unknown as CatalogProduct[];
-}
-
-export default function Home() {
-  const bestSellers = useHomeRow('best-sellers');
-  const trending = useHomeRow('trending');
-  const newArrivals = useHomeRow('new-arrivals');
-
+export default async function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center font-sans">
-      <main className="flex flex-1 w-full flex-col">
-        {/* 1. Hero (Banners preserved without changes) */}
-        <Hero />
-
-        {/* 2. Shop by Category (Immediately after Hero) */}
-        <ShopByCategory />
-
-        {/* 2.5 Suggested For You / Customer Recommendations Feed */}
-        <RecommendedProducts />
-
-        {/* 3. Best Sellers (Live from GET /api/v1/products/best-sellers) */}
-        {bestSellers.length > 0 && (
-          <ProductRow 
-            eyebrow="Crowd Favorites" 
-            title="Best Sellers" 
-            subtitle="Most loved and highest-rated essentials chosen by our pet parent community."
-            products={bestSellers} 
-            backgroundColor="cream" 
-            viewAllLink="/shop"
-          />
-        )}
-
-        {/* 4. Compact Single-Row Trust & Delivery Strip */}
-        <TrustStrip />
-
-        {/* 5. Trending Products (Live from GET /api/v1/products/trending) */}
-        {trending.length > 0 && (
-          <ProductRow 
-            eyebrow="Trending This Week" 
-            title="What's Hot" 
-            subtitle="Fastest-moving treats, nutrition, and accessories flying off the shelves."
-            products={trending} 
-            backgroundColor="white" 
-            viewAllLink="/shop"
-          />
-        )}
-
-        {/* 6. New Arrivals (Live from GET /api/v1/products?sort=newest) */}
-        {newArrivals.length > 0 && (
-          <ProductRow 
-            eyebrow="Just Dropped" 
-            title="New Arrivals" 
-            subtitle="The latest veterinarian-approved formulas, grooming care, and toys."
-            products={newArrivals} 
-            backgroundColor={trending.length > 0 ? "cream" : "white"} 
-            viewAllLink="/shop"
-          />
-        )}
-
-        {/* 7. Why KickAt (Stats + Founder Story) */}
-        <WhyKickat />
-
-        {/* 8. Recently Viewed (Live from GET /api/v1/users/me/recently-viewed) */}
-        <RecentlyViewed />
-
-        {/* 9. Testimonials / Reviews (Live from GET /api/v1/home/testimonials) */}
-        <CustomerReviews />
-
-        {/* 10. FAQ */}
-        <FAQ />
-
-      </main>
-
-      {/* 12. Footer */}
-      <Footer />
-    </div>
+    <HydrationBoundary state={await homeData()}>
+      <HomePage />
+    </HydrationBoundary>
   );
 }

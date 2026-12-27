@@ -36,12 +36,17 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   reactCompiler: true,
   compress: true,
+  // The API may ask the build to wait a minute before the next request
+  staticPageGenerationTimeout: 180,
   productionBrowserSourceMaps: false,
   experimental: {
     optimizePackageImports: ["lucide-react", "lenis"],
     // Reopen a visited page without asking the server again. Safe because pages are
     // rendered as a guest; anything personal is loaded in the browser.
     staleTimes: { dynamic: 300, static: 300 },
+    // Make the ready-made pages two at a time, so the API is not overloaded
+    cpus: 1,
+    staticGenerationMaxConcurrency: 2,
   },
   images: {
     formats: ["image/avif", "image/webp"],

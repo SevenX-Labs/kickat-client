@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
 import { GUEST_KEY, PUBLIC_KEY, guardVipPrices, keepPreviousFor } from '@/lib/customerCache';
+import { productKeys, publicKeys } from '@/lib/queryKeys';
 import { blogService } from '@/services/blogService';
 import { categoryService } from '@/services/categoryService';
 import { productService } from '@/services/productService';
@@ -16,6 +17,12 @@ import type { Category, CategoryProductsQuery } from '@/types/category';
 import { transformBackendProduct, type BackendProduct } from '@/types/product';
 import type { SearchQuery } from '@/types/search';
 
+/**
+ * How long data that came with a ready-made page counts as fresh. The page itself is refreshed
+ * at least once an hour, so loading the data again when the page opens would bring nothing new.
+ */
+const PAGE_DATA_FRESH_MS = 60 * 60 * 1000;
+
 export const RECENTLY_VIEWED = 'recently-viewed';
 
 interface CustomerQueryOptions {
@@ -23,17 +30,21 @@ interface CustomerQueryOptions {
   staleTime?: number;
   /** See keepPreviousFor; counts the customer as the first part */
   keepPreviousParts?: number;
+  /** The guest's version comes with the page */
+  isPageData?: boolean;
 }
 
 /**
  * Loads data that can differ per customer. It waits while a returning customer's login
- * is being restored, so a VIP's first request already goes out as a VIP.
+ * is being restored, so a VIP's first request already goes out as a VIP. Until it has loaded,
+ * lists that came with the page show the guest's version instead of a skeleton.
  */
 function useCustomerQuery<T>(
   key: readonly unknown[],
   load: () => Promise<T>,
-  { enabled = true, staleTime, keepPreviousParts }: CustomerQueryOptions = {},
+  { enabled = true, staleTime, keepPreviousParts = 0, isPageData = false }: CustomerQueryOptions = {},
 ) {
+  const client = useQueryClient();
   const { customerKey } = useAuth();
   const queryKey: readonly unknown[] = [customerKey ?? 'pending', ...key];
 
@@ -42,9 +53,11 @@ function useCustomerQuery<T>(
     queryFn: async () => guardVipPrices(customerKey ?? GUEST_KEY, await load()),
     enabled: enabled && customerKey !== null,
     ...(staleTime !== undefined && { staleTime }),
-    ...(keepPreviousParts !== undefined && {
-      placeholderData: keepPreviousFor(queryKey, keepPreviousParts),
-    }),
+    ...(isPageData && customerKey === GUEST_KEY && { staleTime: PAGE_DATA_FRESH_MS }),
+    // Never cached under this customer's key: it is only shown until their own data arrives
+    placeholderData: <D>(previous: D | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined) =>
+      (keepPreviousParts > 0 ? keepPreviousFor(queryKey, keepPreviousParts)(previous, previousQuery) : undefined) ??
+      (isPageData ? client.getQueryData<D>([GUEST_KEY, ...key]) : undefined),
   });
 }
 
@@ -68,7 +81,7 @@ async function withPluralFallback<T>(slug: string, load: (slug: string) => Promi
 /** A short fixed list, such as a row on the home page */
 export function useProductRow(row: 'best-sellers' | 'trending' | 'new-arrivals', limit: number, enabled = true) {
   return useCustomerQuery<BackendProduct[]>(
-    ['products', row, limit],
+    productKeys.row(row, limit),
     async () => {
       const load = {
         'best-sellers': productService.getBestSellers,
@@ -77,16 +90,16 @@ export function useProductRow(row: 'best-sellers' | 'trending' | 'new-arrivals',
       }[row];
       return (await load(limit))?.products ?? [];
     },
-    { enabled },
+    { enabled, isPageData: true },
   );
 }
 
 /** One page of a category. Null if the category does not exist. */
 export function useCategoryProducts(slug: string, query: CategoryProductsQuery, enabled = true) {
   return useCustomerQuery(
-    ['products', 'category', slug, query],
+    productKeys.category(slug, query),
     () => withPluralFallback(slug, (s) => categoryService.getCategoryProducts(s, query)),
-    { enabled, keepPreviousParts: 4 },
+    { enabled, keepPreviousParts: 4, isPageData: true },
   );
 }
 
@@ -157,6 +170,7 @@ export function useProduct(guestProduct: ProductDetails, fetchedAt: number, enab
       return transformBackendProduct(guardVipPrices(customerKey ?? GUEST_KEY, res.product));
     },
     enabled: enabled && customerKey !== null,
+    ...(customerKey === GUEST_KEY && { staleTime: PAGE_DATA_FRESH_MS }),
     ...(isVip
       ? { placeholderData: () => findListedProduct(client, customerKey, id) ?? guestProduct }
       : { initialData: guestProduct, initialDataUpdatedAt: fetchedAt }),
@@ -221,7 +235,8 @@ export function useProductReviews(productId: string) {
 
 export function useCategories() {
   return useQuery<Category[]>({
-    queryKey: [PUBLIC_KEY, 'category-tree'],
+    queryKey: publicKeys.categoryTree,
+    staleTime: PAGE_DATA_FRESH_MS,
     queryFn: async () => (await categoryService.getCategoryTree()).categories ?? [],
   });
 }
@@ -229,14 +244,16 @@ export function useCategories() {
 /** Null if there is no such category. */
 export function useCategory(slug: string) {
   return useQuery<Category | null>({
-    queryKey: [PUBLIC_KEY, 'category', slug],
+    queryKey: publicKeys.category(slug),
+    staleTime: PAGE_DATA_FRESH_MS,
     queryFn: async () => (await withPluralFallback(slug, categoryService.getCategoryById))?.category ?? null,
   });
 }
 
 export function useBlogs(query: BlogsQuery) {
   return useQuery({
-    queryKey: [PUBLIC_KEY, 'blogs', query],
+    queryKey: publicKeys.blogs(query),
+    staleTime: PAGE_DATA_FRESH_MS,
     queryFn: () => blogService.getBlogs(query),
     placeholderData: (previous) => previous,
   });
@@ -244,7 +261,8 @@ export function useBlogs(query: BlogsQuery) {
 
 export function useBlogCategories() {
   return useQuery<string[]>({
-    queryKey: [PUBLIC_KEY, 'blog-categories'],
+    queryKey: publicKeys.blogCategories,
+    staleTime: PAGE_DATA_FRESH_MS,
     queryFn: async () => (await blogService.getBlogCategories()).categories ?? [],
   });
 }

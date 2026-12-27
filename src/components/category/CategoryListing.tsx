@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { Suspense, useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import ProductCard from '../common/ProductCard/ProductCard';
 import {
   Search,
@@ -18,10 +18,13 @@ import {
   Filter,
 } from 'lucide-react';
 import { useCategories, useCategory, useCategoryProducts } from '@/hooks/queries';
-import { toPageNumber, useDelayedInput, useUrlFilters } from '@/hooks/useUrlFilters';
+import { NO_PARAMS, toPageNumber, useDelayedInput, useUrlFilters } from '@/hooks/useUrlFilters';
+import { usePrefetchWhenVisible } from '@/hooks/usePrefetchWhenVisible';
+import { LISTING_QUERY } from '@/lib/queryKeys';
 import { Category } from '@/types/category';
 import { mapBackendProductListToCards } from '@/types/product';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { CategoryNotFound } from './CategoryNotFound';
 import styles from './CategoryListing.module.css';
 
 interface CategoryListingProps {
@@ -29,7 +32,6 @@ interface CategoryListingProps {
   subcategorySlug?: string;
 }
 
-const ITEMS_PER_PAGE = 12;
 const NO_CATEGORIES: Category[] = [];
 
 /** The sort names used in the URL and the drop-downs, as the API calls them */
@@ -51,9 +53,45 @@ const FILTER_DEFAULTS = {
   page: '1',
 };
 
-export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListingProps) {
+/** Reads the filters from the URL. The fallback puts the products in the static HTML. */
+export function CategoryListing(props: CategoryListingProps) {
+  return (
+    <Suspense fallback={<Listing {...props} params={NO_PARAMS} />}>
+      <ListingWithFilters {...props} />
+    </Suspense>
+  );
+}
+
+function ListingWithFilters(props: CategoryListingProps) {
+  return <Listing {...props} params={useSearchParams()} />;
+}
+
+interface SubcategoryCheckboxProps {
+  name: string;
+  href: string;
+  checked: boolean;
+}
+
+function SubcategoryCheckbox({ name, href, checked }: SubcategoryCheckboxProps) {
   const router = useRouter();
-  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, useSearchParams());
+  const prefetchProps = usePrefetchWhenVisible<HTMLLabelElement>(href);
+
+  return (
+    <label className={styles.checkLabel} {...prefetchProps}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={() => router.push(href)}
+        className={styles.checkbox}
+      />
+      <span className={styles.checkText}>{name}</span>
+    </label>
+  );
+}
+
+function Listing({ categorySlug, subcategorySlug, params }: CategoryListingProps & { params: typeof NO_PARAMS }) {
+  const basePath = usePathname().startsWith('/categories') ? '/categories' : '/category';
+  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, params);
 
   const sortBy = filters.sort;
   const inStockOnly = filters.inStock === '1';
@@ -105,9 +143,9 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
   // 2. Category products. An unknown subcategory shows the products of its main category
   const productsSlug = categoryQuery.data === null && category ? category.slug : targetSlug;
   const productsQuery = useCategoryProducts(productsSlug, {
+    ...LISTING_QUERY,
     page: currentPage,
-    limit: ITEMS_PER_PAGE,
-    sort: API_SORT[sortBy] ?? 'popularity',
+    ...(API_SORT[sortBy] && { sort: API_SORT[sortBy] }),
     ...(appliedMaxPrice < MAX_PRICE && { priceMax: appliedMaxPrice }),
     ...(inStockOnly && { inStock: true }),
   });
@@ -136,15 +174,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
     setFilters(FILTER_DEFAULTS);
   };
 
-  const handleSubcategoryClick = (subSlug: string) => {
-    const parentSlug = parentCategory?.slug || category?.slug || categorySlug;
-    const basePath = typeof window !== 'undefined' && window.location.pathname.startsWith('/categories') ? '/categories' : '/category';
-    if (subSlug === subcategorySlug) {
-      router.push(`${basePath}/${parentSlug}`);
-    } else {
-      router.push(`${basePath}/${parentSlug}/${subSlug}`);
-    }
-  };
+  const mainCategoryPath = `${basePath}/${parentCategory?.slug || category?.slug || categorySlug}`;
 
   const activeFilterCount =
     (searchQuery ? 1 : 0) +
@@ -172,24 +202,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
   const categoryDisplayName = category?.name || (categorySlug.charAt(0).toUpperCase() + categorySlug.slice(1));
 
   // 404 Not Found State
-  if (notFound) {
-    return (
-      <div className={styles.pageWrapper}>
-        <div className={styles.topContainer}>
-          <div className={styles.emptyState} style={{ padding: '4rem 2rem' }}>
-            <RotateCcw size={40} className={styles.emptyIcon} />
-            <h3 className={styles.emptyTitle}>Category Not Found</h3>
-            <p className={styles.emptySubtitle}>
-              The category you requested could not be found or is currently inactive.
-            </p>
-            <Link href="/categories" className={styles.resetBtn}>
-              <ArrowLeft size={16} /> Browse All Categories
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (notFound) return <CategoryNotFound />;
 
   return (
     <div className={styles.pageWrapper}>
@@ -304,15 +317,13 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                   {availableSubcategories.map((sub) => {
                     const checked = sub.slug === subcategorySlug || sub.id === targetSlug;
                     return (
-                      <label key={sub.id} className={styles.checkLabel}>
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => handleSubcategoryClick(sub.slug)}
-                          className={styles.checkbox}
-                        />
-                        <span className={styles.checkText}>{sub.name}</span>
-                      </label>
+                      <SubcategoryCheckbox
+                        key={sub.id}
+                        name={sub.name}
+                        checked={checked}
+                        // Unticking the current one goes back to the main category
+                        href={checked ? mainCategoryPath : `${mainCategoryPath}/${sub.slug}`}
+                      />
                     );
                   })}
                 </div>

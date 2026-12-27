@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useCallback, useEffectEvent } from "react";
+import { Suspense, useEffect, useCallback, useEffectEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -13,6 +13,7 @@ import { RelatedProducts } from "./RelatedProducts";
 import { userService } from "@/services/userService";
 import { recommendationService } from "@/services/recommendationService";
 import { useProduct, type ProductDetails } from "@/hooks/queries";
+import { NO_PARAMS } from "@/hooks/useUrlFilters";
 import { canGoBackInSite } from "@/lib/scrollHistory";
 import styles from "./ProductDetail.module.css";
 
@@ -82,7 +83,6 @@ interface ProductDetailProps {
   fetchedAt?: number;
   /** Shown from list data while the real page loads */
   isPreview?: boolean;
-  initialVariantId?: string;
 }
 
 function findVariant(variants: ProductVariant[], targetId?: string | null): ProductVariant | null {
@@ -94,14 +94,28 @@ function findVariant(variants: ProductVariant[], targetId?: string | null): Prod
   return match || variants.find((v) => v.isDefault) || variants[0] || null;
 }
 
-export function ProductDetail({ product: guestProduct, fetchedAt = 0, isPreview = false, initialVariantId }: ProductDetailProps) {
+/** Reads the variant from the URL. The fallback puts the product in the static HTML. */
+export function ProductDetail(props: ProductDetailProps) {
+  return (
+    <Suspense fallback={<Detail {...props} params={NO_PARAMS} />}>
+      <DetailWithVariant {...props} />
+    </Suspense>
+  );
+}
+
+function DetailWithVariant(props: ProductDetailProps) {
+  return <Detail {...props} params={useSearchParams()} />;
+}
+
+function Detail({
+  product: guestProduct,
+  fetchedAt = 0,
+  isPreview = false,
+  params,
+}: ProductDetailProps & { params: typeof NO_PARAMS }) {
   const router = useRouter();
   const product = useProduct(guestProduct as ProductDetails, fetchedAt, !isPreview) as unknown as Product;
-  const searchParams = useSearchParams();
-  const selectedVariant = findVariant(
-    product.variants ?? [],
-    searchParams.get('variant') || initialVariantId
-  );
+  const selectedVariant = findVariant(product.variants ?? [], params.get('variant'));
 
   const handleSelectVariant = useCallback((variant: ProductVariant) => {
     const url = new URL(window.location.href);

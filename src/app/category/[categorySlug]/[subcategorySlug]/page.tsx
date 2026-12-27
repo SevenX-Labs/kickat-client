@@ -1,6 +1,9 @@
 import { Metadata } from 'next';
+import { HydrationBoundary } from '@tanstack/react-query';
+import { notFound } from 'next/navigation';
 import { CategoryListing } from '@/components/category/CategoryListing';
-import { categoryService } from '@/services/categoryService';
+import { subcategoryData, subcategoryParams } from '@/server/pageData';
+import { loadCategory } from '@/server/publicApi';
 
 interface PageProps {
   params: Promise<{
@@ -9,17 +12,20 @@ interface PageProps {
   }>;
 }
 
+/** Made ready in advance; any other address on its first visit */
+export function generateStaticParams() {
+  return subcategoryParams();
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { categorySlug, subcategorySlug } = await params;
-  try {
-    let res = await categoryService.getCategoryById(subcategorySlug).catch(() => null);
-    if (res && res.success && res.category) {
-      return {
-        title: `${res.category.name} | KickAt`,
-        description: `Shop premium ${res.category.name.toLowerCase()} products at KickAt.`,
-      };
-    }
-  } catch {}
+  const category = await loadCategory(subcategorySlug);
+  if (category) {
+    return {
+      title: `${category.name} | KickAt`,
+      description: `Shop premium ${category.name.toLowerCase()} products at KickAt.`,
+    };
+  }
 
   const formattedSub = subcategorySlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   const formattedCat = categorySlug.charAt(0).toUpperCase() + categorySlug.slice(1);
@@ -32,5 +38,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SubCategoryProductPage({ params }: PageProps) {
   const { categorySlug, subcategorySlug } = await params;
 
-  return <CategoryListing categorySlug={categorySlug} subcategorySlug={subcategorySlug} />;
+  const data = await subcategoryData(categorySlug, subcategorySlug);
+  if (!data) notFound();
+
+  return (
+    <HydrationBoundary state={data}>
+      <CategoryListing categorySlug={categorySlug} subcategorySlug={subcategorySlug} />
+    </HydrationBoundary>
+  );
 }

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCategories, useCategoryProducts, useProducts } from '@/hooks/queries';
 import { NO_PARAMS, toPageNumber, useUrlFilters } from '@/hooks/useUrlFilters';
+import { EXPLORER_QUERY } from '@/lib/queryKeys';
 import { Category } from '@/types/category';
 import { mapBackendProductListToCards, type ProductCardData } from '@/types/product';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -34,7 +35,7 @@ const COLOR_SWATCHES = [
   { name: 'Orange', hex: '#F99205' },
 ];
 
-const ITEMS_PER_PAGE = 8;
+const ITEMS_PER_PAGE = EXPLORER_QUERY.limit;
 const NO_CATEGORIES: Category[] = [];
 
 const PET_SPECIES: Record<string, string | undefined> = {
@@ -163,9 +164,9 @@ function Explorer({
   const showsProducts = !categoriesLoading && (selectedSubCat !== 'all' || !hasSubcategories);
   const targetCat = selectedSubCat !== 'all' ? selectedSubCat : selectedMainCat;
   const query = {
+    ...EXPLORER_QUERY,
     page: currentPage,
-    limit: ITEMS_PER_PAGE,
-    sort: API_SORT[sortBy] ?? 'popularity',
+    ...(API_SORT[sortBy] && { sort: API_SORT[sortBy] }),
   };
   const inCategoryQuery = useCategoryProducts(targetCat, query, showsProducts && targetCat !== 'all');
   // Without a matching category, fall back to every product for that kind of pet
@@ -200,10 +201,8 @@ function Explorer({
   const handleMainCategoryClick = openMainCategory;
   const handleBackToSubCategories = () => openMainCategory(selectedMainCat);
 
-  const handleSubCategoryClick = (subSlug: string) => {
-    const mainSlug = activeMainCatObj.slug || selectedMainCat;
-    router.push(`/category/${mainSlug}/${subSlug}`);
-  };
+  const subCategoryPath = (subSlug: string) =>
+    `/category/${activeMainCatObj.slug || selectedMainCat}/${subSlug}`;
 
   const resetFilters = () => setFilters(FILTER_DEFAULTS);
 
@@ -362,9 +361,9 @@ function Explorer({
               <div className={styles.subCategorySection}>
                 <div className={styles.subCategoryGrid}>
                   {(activeMainCatObj.children || []).map((sub) => (
-                    <div
+                    <Link
                       key={sub.id || sub.slug}
-                      onClick={() => handleSubCategoryClick(sub.slug)}
+                      href={subCategoryPath(sub.slug)}
                       className={styles.subCategoryCard}
                     >
                       <div className={styles.subCardImgWrap}>
@@ -390,7 +389,7 @@ function Explorer({
                           Explore <ArrowRight className={styles.linkArrow} size={14} />
                         </span>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               </div>
@@ -414,7 +413,7 @@ function Explorer({
                       {(activeMainCatObj.children || []).map((sub) => (
                         <button
                           key={sub.id || sub.slug}
-                          onClick={() => handleSubCategoryClick(sub.slug)}
+                          onClick={() => router.push(subCategoryPath(sub.slug))}
                           className={`${styles.subPill} ${selectedSubCat === sub.slug ? styles.subPillActive : ''}`}
                         >
                           {sub.name}

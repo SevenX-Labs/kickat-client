@@ -12,10 +12,18 @@ export function customerKeyOf(user: { id: string; isVip?: boolean }): string {
   return `${user.isVip ? 'vip' : 'customer'}:${user.id}`;
 }
 
-/** Deletes everything loaded for anyone other than `customerKey`. Run on login and logout. */
+/** The same products for every guest, and part of the ready-made pages */
+const isGuestProduct = (key: readonly unknown[]) =>
+  key[0] === GUEST_KEY && (key[1] === 'products' || key[1] === 'product');
+
+/**
+ * Deletes everything loaded for anyone other than `customerKey`, except what every guest can
+ * see. Run on login and logout.
+ */
 export function dropOtherCustomers(client: QueryClient, customerKey: string): void {
   client.removeQueries({
-    predicate: ({ queryKey }) => queryKey[0] !== PUBLIC_KEY && queryKey[0] !== customerKey,
+    predicate: ({ queryKey }) =>
+      queryKey[0] !== PUBLIC_KEY && queryKey[0] !== customerKey && !isGuestProduct(queryKey),
   });
 }
 
