@@ -173,7 +173,8 @@ function HeroComponent() {
                 width={1152}
                 height={864}
                 priority
-                unoptimized
+                // No `sizes`: a smaller copy gets white lines around the cut-out edges, and the
+                // full size is only about 65 KB
                 draggable={false}
                 className={styles.heroPawImage}
               />
