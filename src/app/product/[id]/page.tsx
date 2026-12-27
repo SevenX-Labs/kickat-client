@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
+import { PageData } from '@/components/common/PageData';
 import { ProductDetail, type Product } from '@/components/shop/ProductDetail/ProductDetail';
 import { GUEST_KEY, guardVipPrices } from '@/lib/customerCache';
+import { relatedData } from '@/server/pageData';
 import { loadProduct, loadProductIds } from '@/server/publicApi';
 import { transformBackendProduct } from '@/types/product';
 
@@ -35,5 +37,9 @@ export default async function ProductPage({ params }: PageProps) {
 
   // The guard also takes out the empty vipPrice fields that the transformation adds
   const guestProduct = guardVipPrices(GUEST_KEY, transformBackendProduct(product)) as unknown as Product;
-  return <ProductDetail product={guestProduct} />;
+  return (
+    <PageData entries={await relatedData(product.id)}>
+      <ProductDetail product={guestProduct} />
+    </PageData>
+  );
 }

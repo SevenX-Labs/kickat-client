@@ -5,6 +5,7 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import ProductCard from '@/components/common/ProductCard/ProductCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useProductRow, useRelatedProducts } from '@/hooks/queries';
+import { RELATED_LIMIT } from '@/lib/queryKeys';
 import { mapBackendProductListToCards, type ProductCardData } from '@/types/product';
 import styles from './RelatedProducts.module.css';
 import { Product } from './ProductDetail';
@@ -29,7 +30,7 @@ function dedupeCards(cards: ProductCardData[]): ProductCardData[] {
 export function RelatedProducts({ currentProduct }: RelatedProductsProps) {
   const currentId = currentProduct?.id;
   // Product page: related products. Cart page: what is trending.
-  const relatedQuery = useRelatedProducts(currentId, 6);
+  const relatedQuery = useRelatedProducts(currentId, RELATED_LIMIT);
   const trendingQuery = useProductRow('trending', 6, !currentId);
   const { data = [], isPending: loading } = currentId ? relatedQuery : trendingQuery;
 

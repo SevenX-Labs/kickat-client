@@ -1,7 +1,15 @@
 import 'server-only';
 import type { PageDataEntry } from '@/components/common/PageData';
 import { GUEST_KEY } from '@/lib/customerCache';
-import { BLOGS_QUERY, EXPLORER_QUERY, HOME_ROW_LIMIT, LISTING_QUERY, productKeys, publicKeys } from '@/lib/queryKeys';
+import {
+  BLOGS_QUERY,
+  EXPLORER_QUERY,
+  HOME_ROW_LIMIT,
+  LISTING_QUERY,
+  RELATED_LIMIT,
+  productKeys,
+  publicKeys,
+} from '@/lib/queryKeys';
 import {
   PRODUCT_ROWS,
   loadBlogCategories,
@@ -10,6 +18,7 @@ import {
   loadCategoryProducts,
   loadCategoryTree,
   loadProductRow,
+  loadRelatedProducts,
 } from './publicApi';
 
 export async function homeData(): Promise<PageDataEntry[]> {
@@ -34,6 +43,12 @@ export async function explorerData(mainSlug?: string): Promise<PageDataEntry[]> 
     ]);
   }
   return entries;
+}
+
+/** Empty if nothing is related yet; the browser then asks the API. */
+export async function relatedData(productId: string): Promise<PageDataEntry[]> {
+  const related = await loadRelatedProducts(productId, RELATED_LIMIT);
+  return related.length > 0 ? [[[GUEST_KEY, ...productKeys.related(productId, RELATED_LIMIT)], related]] : [];
 }
 
 /** Null if there is no such category. */
