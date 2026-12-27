@@ -2,8 +2,17 @@
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/context/AuthContext';
-import { GUEST_KEY, PUBLIC_KEY, guardVipPrices, keepPreviousFor } from '@/lib/customerCache';
-import { productKeys, publicKeys } from '@/lib/queryKeys';
+import { getCatalog, toBackendProducts } from '@/lib/catalog';
+import { GUEST_KEY, PUBLIC_KEY, guardVipPrices, isVipKey, keepPreviousFor } from '@/lib/customerCache';
+import {
+  categoryIdsOf,
+  findCategory,
+  listProducts,
+  listRelatedProducts,
+  slugsToTry,
+  type ProductListQuery,
+} from '@/lib/productLists';
+import { LISTING_QUERY, productKeys, publicKeys } from '@/lib/queryKeys';
 import { blogService } from '@/services/blogService';
 import { categoryService } from '@/services/categoryService';
 import { productService } from '@/services/productService';
@@ -13,9 +22,9 @@ import { searchService } from '@/services/searchService';
 import { testimonialService } from '@/services/testimonialService';
 import { userService } from '@/services/userService';
 import type { BlogsQuery } from '@/types/blog';
-import type { Category, CategoryProductsQuery } from '@/types/category';
+import type { Category, CategoryProductsQuery, CategoryProductsResponse } from '@/types/category';
 import { transformBackendProduct, type BackendProduct } from '@/types/product';
-import type { SearchQuery } from '@/types/search';
+import type { SearchQuery, SearchResponse } from '@/types/search';
 
 /**
  * How long data that came with a ready-made page counts as fresh. The page itself is refreshed
@@ -25,24 +34,36 @@ const PAGE_DATA_FRESH_MS = 60 * 60 * 1000;
 
 export const RECENTLY_VIEWED = 'recently-viewed';
 
-interface CustomerQueryOptions {
+interface CustomerQueryOptions<T> {
   enabled?: boolean;
   staleTime?: number;
   /** See keepPreviousFor; counts the customer as the first part */
   keepPreviousParts?: number;
   /** The guest's version comes with the page */
   isPageData?: boolean;
+  /** The guest's version, made from products that are already in this browser */
+  preview?: (client: QueryClient) => T | null | undefined;
+  /** Better than a skeleton if there is nothing else, such as the same list without filters */
+  lastResort?: (client: QueryClient) => T | null | undefined;
 }
 
 /**
  * Loads data that can differ per customer. It waits while a returning customer's login
  * is being restored, so a VIP's first request already goes out as a VIP. Until it has loaded,
- * lists that came with the page show the guest's version instead of a skeleton.
+ * the guest's version is shown instead of a skeleton. It has no VIP prices, so the product
+ * cards show a VIP a placeholder for the price.
  */
 function useCustomerQuery<T>(
   key: readonly unknown[],
   load: () => Promise<T>,
-  { enabled = true, staleTime, keepPreviousParts = 0, isPageData = false }: CustomerQueryOptions = {},
+  {
+    enabled = true,
+    staleTime,
+    keepPreviousParts = 0,
+    isPageData = false,
+    preview,
+    lastResort,
+  }: CustomerQueryOptions<T> = {},
 ) {
   const client = useQueryClient();
   const { customerKey } = useAuth();
@@ -52,21 +73,30 @@ function useCustomerQuery<T>(
     queryKey,
     queryFn: async () => guardVipPrices(customerKey ?? GUEST_KEY, await load()),
     enabled: enabled && customerKey !== null,
-    ...(staleTime !== undefined && { staleTime }),
     ...(isPageData && customerKey === GUEST_KEY && { staleTime: PAGE_DATA_FRESH_MS }),
+    ...(staleTime !== undefined && { staleTime }),
     // Never cached under this customer's key: it is only shown until their own data arrives
     placeholderData: <D>(previous: D | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined) =>
+      (isPageData ? client.getQueryData<D>([GUEST_KEY, ...key]) : undefined) ??
+      (preview?.(client) as D | null | undefined) ??
       (keepPreviousParts > 0 ? keepPreviousFor(queryKey, keepPreviousParts)(previous, previousQuery) : undefined) ??
-      (isPageData ? client.getQueryData<D>([GUEST_KEY, ...key]) : undefined),
+      (lastResort?.(client) as D | null | undefined) ??
+      undefined,
   });
+}
+
+/** One page of a list, made from the catalogue. Undefined while there is no catalogue. */
+function previewList(client: QueryClient, query: ProductListQuery) {
+  const entries = getCatalog(client);
+  const tree = client.getQueryData<Category[]>(publicKeys.categoryTree);
+  return entries && { success: true, ...listProducts(toBackendProducts(entries, tree ?? []), query) };
 }
 
 const isNotFound = (error: unknown) => (error as { status?: number }).status === 404;
 
 /** Tries "dogs" when "dog" does not exist, and the other way round. Null if neither does. */
 async function withPluralFallback<T>(slug: string, load: (slug: string) => Promise<T>): Promise<T | null> {
-  const other = slug.endsWith('s') ? slug.slice(0, -1) : `${slug}s`;
-  for (const candidate of [slug, other]) {
+  for (const candidate of slugsToTry(slug)) {
     try {
       return await load(candidate);
     } catch (error) {
@@ -94,12 +124,42 @@ export function useProductRow(row: 'best-sellers' | 'trending' | 'new-arrivals',
   );
 }
 
+/** The category as it came with the page: its first products, without any filter */
+const getCategoryPage = (client: QueryClient, slug: string) =>
+  client.getQueryData<CategoryProductsResponse | null>([GUEST_KEY, ...productKeys.category(slug, LISTING_QUERY)]);
+
+function previewCategory(
+  client: QueryClient,
+  slug: string,
+  query: CategoryProductsQuery,
+): CategoryProductsResponse | undefined {
+  // Filters that the browser cannot apply
+  if (query.brand || query.priceMin !== undefined || query.diet || query.petSpecies) return undefined;
+  const { page = 1, limit = LISTING_QUERY.limit, sort, priceMax, inStock } = query;
+  const listQuery = { page, limit, sort, priceMax, inStock };
+
+  // If the page has all products of the category, they are newer than the catalogue
+  const shown = getCategoryPage(client, slug);
+  if (shown && shown.meta.total <= shown.products.length) {
+    return { ...shown, ...listProducts(shown.products, listQuery) };
+  }
+  const category = findCategory(client.getQueryData<Category[]>(publicKeys.categoryTree) ?? [], slug);
+  const list = category && previewList(client, { ...listQuery, categoryIds: categoryIdsOf(category) });
+  return list && { ...list, category: { id: category.id, name: category.name, slug: category.slug } };
+}
+
 /** One page of a category. Null if the category does not exist. */
 export function useCategoryProducts(slug: string, query: CategoryProductsQuery, enabled = true) {
   return useCustomerQuery(
     productKeys.category(slug, query),
     () => withPluralFallback(slug, (s) => categoryService.getCategoryProducts(s, query)),
-    { enabled, keepPreviousParts: 4, isPageData: true },
+    {
+      enabled,
+      keepPreviousParts: 4,
+      isPageData: true,
+      preview: (client) => previewCategory(client, slug, query),
+      lastResort: (client) => getCategoryPage(client, slug),
+    },
   );
 }
 
@@ -108,27 +168,69 @@ export function useProducts(query: Parameters<typeof productService.getProducts>
   return useCustomerQuery(
     ['products', 'all', query],
     () => productService.getProducts(query),
-    { enabled, keepPreviousParts: 3 },
+    {
+      enabled,
+      keepPreviousParts: 3,
+      preview: (client) => {
+        const { page = 1, limit = 10, sort, petSpecies } = query ?? {};
+        return previewList(client, { page, limit, sort, petSpecies });
+      },
+    },
   );
+}
+
+/** The API also searches descriptions, so its own answer can have more products. */
+function previewSearch(client: QueryClient, query: SearchQuery): SearchResponse | undefined {
+  const { q, page = 1, limit = 12, sort = 'relevance', categoryId } = query;
+  if (!q) return undefined;
+  const list = previewList(client, {
+    page,
+    limit,
+    sort,
+    text: q,
+    ...(categoryId && { categoryIds: new Set([categoryId]) }),
+  });
+  // Nothing found here does not mean that the API finds nothing
+  if (!list?.products.length) return undefined;
+  return { success: true, query: q, pagination: list.meta, products: list.products };
 }
 
 export function useProductSearch(query: SearchQuery) {
   return useCustomerQuery(
     ['products', 'search', query.q, query],
     () => searchService.search(query),
-    { enabled: query.q !== '', keepPreviousParts: 4 },
+    {
+      enabled: query.q !== '',
+      keepPreviousParts: 4,
+      preview: (client) => previewSearch(client, query),
+    },
   );
+}
+
+function previewRelated(client: QueryClient, productId: string, limit: number): BackendProduct[] | undefined {
+  const entries = getCatalog(client);
+  // Without category names, as in the API's answer
+  return entries && listRelatedProducts(toBackendProducts(entries, []), productId, limit);
 }
 
 export function useRelatedProducts(productId: string | undefined, limit: number) {
   return useCustomerQuery<BackendProduct[]>(
-    ['products', 'related', productId, limit],
+    productKeys.related(productId, limit),
     async () => {
       const res = await productService.getRelatedProducts(productId!, limit);
       if (!res?.success) throw new Error('Could not load related products');
       return res.relatedProducts ?? [];
     },
-    { enabled: Boolean(productId) },
+    {
+      enabled: Boolean(productId),
+      isPageData: true,
+      // The page shows them at once, but its copy can be a day old
+      staleTime: 0,
+      preview: (client) => {
+        const list = productId && previewRelated(client, productId, limit);
+        return list || undefined;
+      },
+    },
   );
 }
 
@@ -150,26 +252,27 @@ function findListedProduct(client: QueryClient, customerKey: string | null, idOr
  * Full details of a product. The page comes with the guest's version, which is
  * also right for normal customers; a VIP's own copy is loaded to get the VIP prices.
  */
-export function useProduct(guestProduct: ProductDetails, enabled = true): ProductDetails {
+export function useProduct(guestProduct: ProductDetails): ProductDetails {
   const client = useQueryClient();
   const { customerKey } = useAuth();
-  const isVip = customerKey?.startsWith('vip:') ?? false;
+  const isVip = isVipKey(customerKey);
   const id = guestProduct.id;
 
-  const { data } = useQuery<ProductDetails>({
+  const { data, isError } = useQuery<ProductDetails>({
     queryKey: [customerKey ?? 'pending', 'product', id],
     queryFn: async () => {
       const res = await productService.getProductById(id);
       return transformBackendProduct(guardVipPrices(customerKey ?? GUEST_KEY, res.product));
     },
-    enabled: enabled && customerKey !== null,
+    enabled: customerKey !== null,
     ...(customerKey === GUEST_KEY && { staleTime: PAGE_DATA_FRESH_MS }),
     ...(isVip
       ? { placeholderData: () => findListedProduct(client, customerKey, id) ?? guestProduct }
       : { initialData: guestProduct }),
   });
 
-  return data ?? guestProduct;
+  // If a VIP's own copy cannot be loaded, the normal price is better than none
+  return data ?? (isError ? guardVipPrices(customerKey ?? GUEST_KEY, guestProduct) : guestProduct);
 }
 
 // ── For the logged-in customer ──
@@ -195,6 +298,8 @@ export function useRecentlyViewed(limit: number) {
     if (customerKey !== GUEST_KEY) {
       const res = await recommendationService.getRecentlyViewed(limit);
       if (res?.success && res.products?.length > 0) return { products: res.products };
+      // The list saved in this browser has normal prices only
+      if (isVipKey(customerKey)) return { products: [] };
     }
     return { local: await userService.getRecentlyViewed() };
   });

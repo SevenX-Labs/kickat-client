@@ -29,7 +29,12 @@ export const searchService = {
     if (query.brand) params.set('brand', query.brand);
 
     const qs = params.toString();
-    const res = await api<SearchResponse>(`/search?${qs}`, { method: 'GET' });
+    const { meta, ...answer } = await api<SearchResponse & { meta?: SearchResponse['pagination'] }>(
+      `/search?${qs}`,
+      { method: 'GET' },
+    );
+    // The API calls it `meta`
+    const res: SearchResponse = { ...answer, pagination: answer.pagination ?? meta };
     if (res && Array.isArray(res.products)) {
       await enrichProductsWithVariants(res.products as any);
     }

@@ -3,6 +3,7 @@
 import { ReactNode, useEffect } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { getQueryClient } from '@/lib/queryClient';
+import { CatalogLoader } from '@/components/common/CatalogLoader';
 import { RECENTLY_VIEWED } from '@/hooks/queries';
 
 export function QueryProvider({ children }: { children: ReactNode }) {
@@ -17,5 +18,10 @@ export function QueryProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('recently-viewed-updated', refresh);
   }, [client]);
 
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <CatalogLoader />
+      {children}
+    </QueryClientProvider>
+  );
 }
