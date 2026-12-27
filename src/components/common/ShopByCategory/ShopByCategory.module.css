@@ -1,7 +1,7 @@
 /* ── Section ─────────────────────────────────────────── */
 .section {
   width: 100%;
-  padding: 6rem 2rem;
+  padding: 3.5rem 1rem;
   background-color: #ffffff;
 }
 
@@ -10,9 +10,14 @@
   margin: 0 auto;
 }
 
-/* ── Header — left-aligned ───────────────────────────── */
+/* ── Header ──────────────────────────────────────────── */
 .header {
-  margin-bottom: 3.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  margin-bottom: 1.75rem;
 }
 
 .eyebrow {
@@ -35,105 +40,231 @@
   line-height: 1.15;
 }
 
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #211C15;
+  text-decoration: none;
+}
+
+.viewAll:hover {
+  text-decoration: underline;
+  text-decoration-color: #E7A03B;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.viewAll > svg {
+  transition: transform 0.2s ease;
+}
+
+.viewAll:hover > svg {
+  transform: translateX(3px);
+}
+
+/* ── Pet tabs ────────────────────────────────────────── */
+/* Phones: equal columns so every pet is visible, scrolling only if many are added */
+.tabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(78px, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  padding: 0.25rem 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.6rem 0.25rem;
+  border: 1.5px solid rgba(33, 28, 21, 0.14);
+  border-radius: 16px;
+  background-color: #ffffff;
+  color: #211C15;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.tab:hover {
+  border-color: #E7A03B;
+}
+
+.tab[aria-pressed='true'] {
+  background-color: #333F2B;
+  border-color: #333F2B;
+  color: #ffffff;
+}
+
+.tabImage {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: #FBF7EE;
+}
+
+.tabImage > img {
+  object-fit: cover;
+}
+
 /* ── Grid ────────────────────────────────────────────── */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 2.5rem 1.5rem;
-  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 0.75rem;
 }
 
-@media (min-width: 540px) {
+/* ── Category card ───────────────────────────────────── */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  border-radius: 18px;
+  color: #211C15;
+  text-decoration: none;
+}
+
+.imageWrapper {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: #FBF7EE;
+}
+
+/* Drawn over the photo so white-background photos still have an edge */
+.imageWrapper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid rgba(33, 28, 21, 0.08);
+  border-radius: inherit;
+  transition: border-color 0.2s ease;
+}
+
+.image {
+  object-fit: cover;
+  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+a.card:hover .imageWrapper::after {
+  border-color: #E7A03B;
+}
+
+a.card:hover .image {
+  transform: scale(1.05);
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.cardName {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Height is reserved so counts arriving late do not move the page */
+.itemCount {
+  min-height: 1.2em;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: rgba(33, 28, 21, 0.65);
+}
+
+.cardEmpty .imageWrapper {
+  opacity: 0.5;
+}
+
+.viewAll:focus-visible,
+.tab:focus-visible,
+.card:focus-visible {
+  outline: 2px solid #333F2B;
+  outline-offset: 3px;
+}
+
+/* ── Loading ─────────────────────────────────────────── */
+.tabsSkeleton {
+  width: min(100%, 460px);
+  height: 48px;
+  margin: 0.25rem 0 2rem;
+  border-radius: 999px;
+}
+
+.imageSkeleton {
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
+}
+
+.textSkeleton {
+  width: 70%;
+  height: 2.3rem;
+}
+
+@media (min-width: 640px) {
+  .section {
+    padding: 5rem 2rem;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 0.625rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .tab {
+    flex-direction: row;
+    flex-shrink: 0;
+    gap: 0.6rem;
+    min-height: 48px;
+    padding: 0.3rem 1.2rem 0.3rem 0.35rem;
+    border-radius: 999px;
+    font-size: 0.95rem;
+  }
+
   .grid {
-    grid-template-columns: repeat(4, 1fr);
-    gap: 2.5rem 2rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.75rem 1.25rem;
+  }
+
+  .cardName {
+    font-size: 1rem;
   }
 }
 
 @media (min-width: 1024px) {
   .grid {
-    grid-template-columns: repeat(8, 1fr);
-    gap: 2.25rem 1.5rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-/* ── Card item ───────────────────────────────────────── */
-.cardLink {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-decoration: none;
-  gap: 0.85rem;
-}
+@media (prefers-reduced-motion: reduce) {
+  .image,
+  .viewAll > svg {
+    transition: none;
+  }
 
-.iconWrapper {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  max-width: 110px;
-  border-radius: 50%;
-  background-color: #FBF7EE;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid rgba(33, 28, 21, 0.08);
-  transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-  color: #333F2B;
-}
-
-.iconWrapper > svg {
-  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.cardLink:hover .iconWrapper {
-  background-color: #FFFBF4;
-  border-color: #E7A03B;
-  color: #E7A03B;
-  transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(231, 160, 59, 0.16);
-}
-
-.cardLink:hover .iconWrapper > svg {
-  transform: scale(1.12);
-}
-
-/* Distinct "See All" action tile treatment */
-.actionIconWrapper {
-  background-color: transparent;
-  border: 2px dashed rgba(231, 160, 59, 0.4);
-  color: #E7A03B;
-}
-
-.cardLink:hover .actionIconWrapper {
-  background-color: #E7A03B;
-  border: 2px solid #E7A03B;
-  color: #ffffff;
-}
-
-/* ── Label wrapper ───────────────────────────────────── */
-.labelWrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-}
-
-.cardName {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #211C15;
-  text-align: center;
-  line-height: 1.2;
-  transition: color 0.2s ease;
-}
-
-.itemCount {
-  font-family: var(--font-ibm-plex-mono), monospace;
-  font-size: 0.65rem;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  color: rgba(33, 28, 21, 0.45);
-}
-
-.cardLink:hover .cardName {
-  color: #E7A03B;
+  a.card:hover .image,
+  .viewAll:hover > svg {
+    transform: none;
+  }
 }
