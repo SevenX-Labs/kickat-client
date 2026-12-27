@@ -17,8 +17,8 @@
   .hero {
     min-height: auto;
     height: auto;
-    padding-top: 1rem;
-    padding-bottom: 1.5rem;
+    padding-top: 2.5rem;
+    padding-bottom: 2.75rem;
   }
 }
 
@@ -440,7 +440,17 @@
   filter: drop-shadow(0 20px 38px rgba(180, 110, 50, 0.22)) drop-shadow(0 6px 14px rgba(17, 28, 36, 0.09));
 }
 
-/* Interactive Hotspots - calibrated for cropped 1238x941 artwork */
+/* Hotspots are placed as a percentage of hero.png (1152x864). This layer matches the
+   visible artwork, which is narrower than its box when max-height applies */
+.hotspotLayer {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  max-width: 100%;
+  margin: auto;
+  aspect-ratio: 4 / 3;
+}
+
 .hotspot {
   position: absolute;
   cursor: pointer;
@@ -456,44 +466,60 @@
   outline-offset: 2px;
 }
 
-.hotspotBeds {
-  left: 15%;
-  top: 51%;
-  width: 62%;
-  height: 36%;
-  border-radius: 45% 55% 50% 50%;
+.hotspotDog {
+  left: 22%;
+  top: 17%;
+  width: 27%;
+  height: 56%;
+  border-radius: 24px;
 }
 
-.hotspotFood {
-  left: 42%;
-  top: 66%;
-  width: 24%;
-  height: 23%;
-  border-radius: 50%;
+.hotspotCat {
+  left: 48%;
+  top: 37%;
+  width: 17%;
+  height: 33%;
+  border-radius: 24px;
 }
 
-.hotspotToys {
-  left: 1%;
-  top: 68%;
-  width: 18%;
+.hotspotRope {
+  left: 0%;
+  top: 73%;
+  width: 22.5%;
+  height: 17%;
+  border-radius: 24px;
+}
+
+.hotspotBowl {
+  left: 22.5%;
+  top: 73%;
+  width: 25%;
   height: 19%;
-  border-radius: 40%;
+  border-radius: 24px;
 }
 
-.hotspotHealth {
-  left: 71%;
-  top: 47%;
-  width: 24%;
-  height: 42%;
-  border-radius: 40% 40% 45% 45%;
+.hotspotMouse {
+  left: 54%;
+  top: 80%;
+  width: 19%;
+  height: 12%;
+  border-radius: 24px;
 }
 
-.hotspotPad {
-  left: 20%;
-  top: 15%;
-  width: 44%;
-  height: 48%;
-  border-radius: 50%;
+.hotspotBiscuits {
+  left: 65%;
+  top: 49%;
+  width: 20%;
+  height: 38%;
+  border-radius: 24px;
+}
+
+.hotspotFishbowl {
+  left: 78.5%;
+  top: 71%;
+  width: 15%;
+  height: 19%;
+  border-radius: 24px;
 }
 
 /* ── MEDIA QUERIES ── */

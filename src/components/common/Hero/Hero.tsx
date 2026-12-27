@@ -38,6 +38,16 @@ const MotionAccents = ({ className }: { className?: string }) => (
   </svg>
 );
 
+const HOTSPOTS = [
+  { label: 'Shop Dogs', href: '/category/dog', area: styles.hotspotDog },
+  { label: 'Shop Cats', href: '/category/cat', area: styles.hotspotCat },
+  { label: 'Shop Dog Toys', href: '/category/dog/dog-toy', area: styles.hotspotRope },
+  { label: 'Shop Dog Chews', href: '/category/dog/dog-chew', area: styles.hotspotBowl },
+  { label: 'Shop Cat Toys', href: '/category/cat/cat-toy', area: styles.hotspotMouse },
+  { label: 'Shop Dog Treats', href: '/category/dog/dog-treat', area: styles.hotspotBiscuits },
+  { label: 'Shop Aquarium', href: '/category/aquarium', area: styles.hotspotFishbowl },
+];
+
 function HeroComponent() {
   return (
     <section className={styles.hero} aria-label="Welcome to KickAt">
@@ -160,45 +170,26 @@ function HeroComponent() {
               <Image
                 src="/hero.png"
                 alt="Happier Pets, Brighter Days - Food & Treats, Toys & Playtime, Beds & Accessories, Health & Grooming"
-                width={1238}
-                height={941}
+                width={1152}
+                height={864}
                 priority
                 unoptimized
                 draggable={false}
                 className={styles.heroPawImage}
               />
 
-              {/* Interactive Category Hotspots */}
-              <Link 
-                href="/category/dogs/dog-accessories" 
-                className={styles.hotspot + ' ' + styles.hotspotBeds}
-                title="Shop Beds & Accessories"
-                aria-label="Shop Beds & Accessories"
-              />
-              <Link 
-                href="/category/dogs/dog-food-treats" 
-                className={styles.hotspot + ' ' + styles.hotspotFood}
-                title="Shop Food & Treats"
-                aria-label="Shop Food & Treats"
-              />
-              <Link 
-                href="/category/dogs/dog-accessories" 
-                className={styles.hotspot + ' ' + styles.hotspotToys}
-                title="Shop Toys & Playtime"
-                aria-label="Shop Toys & Playtime"
-              />
-              <Link 
-                href="/category/dogs/dog-grooming-hygiene" 
-                className={styles.hotspot + ' ' + styles.hotspotHealth}
-                title="Shop Health & Grooming"
-                aria-label="Shop Health & Grooming"
-              />
-              <Link 
-                href="/category" 
-                className={styles.hotspot + ' ' + styles.hotspotPad}
-                title="Explore All Categories"
-                aria-label="Explore All Categories"
-              />
+              {/* Clickable areas over the pets and products in the photo */}
+              <div className={styles.hotspotLayer}>
+                {HOTSPOTS.map(({ label, href, area }) => (
+                  <Link
+                    key={area}
+                    href={href}
+                    className={`${styles.hotspot} ${area}`}
+                    title={label}
+                    aria-label={label}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 

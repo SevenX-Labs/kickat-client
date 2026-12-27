@@ -4,9 +4,11 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
+import { followHash } from '@/lib/followHash';
 
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
   const lenisRef = useRef<Lenis | null>(null);
+  const stopFollowingRef = useRef<(() => void) | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
@@ -61,13 +63,17 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // On route / pathname change, reset scroll position & update Lenis page height dimensions
+  // On route / pathname change, go to the URL's #section if it has one, otherwise reset scroll position & update Lenis page height dimensions
   useEffect(() => {
     if (!lenisRef.current) return;
 
     const lenis = lenisRef.current;
     window.scrollTo(0, 0);
     lenis.scrollTo(0, { immediate: true });
+
+    if (window.location.hash) {
+      stopFollowingRef.current = followHash(lenis, window.location.hash);
+    }
 
     const t1 = setTimeout(() => lenis.resize(), 50);
     const t2 = setTimeout(() => lenis.resize(), 200);
@@ -77,8 +83,47 @@ export function SmoothScrollProvider({ children }: { children: ReactNode }) {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
+      stopFollowingRef.current?.();
     };
   }, [pathname]);
+
+  // Links to a #section of the current page: glide there instead of letting the router jump
+  useEffect(() => {
+    const follow = (hash: string) => {
+      if (!lenisRef.current) return;
+      stopFollowingRef.current?.();
+      stopFollowingRef.current = followHash(lenisRef.current, hash);
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = (e.target as Element | null)?.closest?.('a');
+      if (!link || !link.hash || link.target === '_blank') return;
+      if (link.origin !== location.origin || link.pathname !== location.pathname) return;
+
+      // next/link skips its own navigation once the event is prevented
+      e.preventDefault();
+      if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+      follow(link.hash);
+    };
+
+    // Browser back / forward between sections of the same page
+    const handleHashChange = () => {
+      if (location.hash) {
+        follow(location.hash);
+      } else {
+        stopFollowingRef.current?.();
+        lenisRef.current?.scrollTo(0);
+      }
+    };
+
+    document.addEventListener('click', handleClick, true);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      document.removeEventListener('click', handleClick, true);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
 
   // Keyboard navigation listener (ArrowDown, ArrowUp, PageDown, PageUp, Space, Home, End)
   useEffect(() => {
