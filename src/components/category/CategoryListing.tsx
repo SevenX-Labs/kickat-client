@@ -95,7 +95,6 @@ function Listing({ categorySlug, subcategorySlug, params }: CategoryListingProps
 
   const sortBy = filters.sort;
   const inStockOnly = filters.inStock === '1';
-  const minRating = Number(filters.minRating) || 0;
   const currentPage = toPageNumber(filters.page);
   const appliedMaxPrice = Number(filters.maxPrice) || MAX_PRICE;
 
@@ -156,7 +155,11 @@ function Listing({ categorySlug, subcategorySlug, params }: CategoryListingProps
 
   // Search and rating narrow down the products of the current page
   const q = searchQuery.trim().toLowerCase();
-  const products = mapBackendProductListToCards(productsQuery.data?.products ?? []).filter(
+  const listedProducts = mapBackendProductListToCards(productsQuery.data?.products ?? []);
+  // Without any review the rating filter could only show an empty page, so it is hidden and ignored
+  const hasRatings = listedProducts.some((p) => (p.rating || 0) > 0);
+  const minRating = hasRatings ? Number(filters.minRating) || 0 : 0;
+  const products = listedProducts.filter(
     (p) =>
       (!q || p.name.toLowerCase().includes(q) || p.brand?.toLowerCase().includes(q)) &&
       (p.rating || 0) >= minRating,
@@ -347,17 +350,19 @@ function Listing({ categorySlug, subcategorySlug, params }: CategoryListingProps
                   />
                   <span className={styles.checkText}>In Stock Only</span>
                 </label>
-                <label className={styles.checkLabel}>
-                  <input
-                    type="checkbox"
-                    checked={minRating === TOP_RATING}
-                    onChange={(e) => {
-                      setFilters({ minRating: e.target.checked ? String(TOP_RATING) : '0', page: '1' });
-                    }}
-                    className={styles.checkbox}
-                  />
-                  <span className={styles.checkText}>4.5★ & Above</span>
-                </label>
+                {hasRatings && (
+                  <label className={styles.checkLabel}>
+                    <input
+                      type="checkbox"
+                      checked={minRating === TOP_RATING}
+                      onChange={(e) => {
+                        setFilters({ minRating: e.target.checked ? String(TOP_RATING) : '0', page: '1' });
+                      }}
+                      className={styles.checkbox}
+                    />
+                    <span className={styles.checkText}>4.5★ & Above</span>
+                  </label>
+                )}
               </div>
             </div>
           </div>
