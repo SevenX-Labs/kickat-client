@@ -26,7 +26,13 @@ export default function PageError({ unstable_retry }: { unstable_retry: () => vo
       <p style={{ fontSize: '0.95rem', color: '#78746D', marginBottom: '2rem', lineHeight: 1.5 }}>
         Something went wrong on our side. Please try again in a moment.
       </p>
-      <Button variant="primary" icon={<RotateCcw size={16} />} onClick={() => unstable_retry()}>
+      <Button
+        variant="primary"
+        // The button's own orange is only defined on the account pages
+        style={{ backgroundColor: '#F99205' }}
+        icon={<RotateCcw size={16} />}
+        onClick={() => unstable_retry()}
+      >
         Try Again
       </Button>
     </div>
