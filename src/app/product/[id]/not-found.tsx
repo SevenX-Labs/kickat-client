@@ -25,7 +25,12 @@ export default function ProductNotFound() {
         The pet essential you are looking for might have been moved, sold out, or does not exist.
       </p>
       <Link href="/category">
-        <Button variant="primary" icon={<ArrowLeft size={16} />}>
+        <Button
+          variant="primary"
+          // The button's own orange is only defined on the account pages
+          style={{ backgroundColor: '#F99205' }}
+          icon={<ArrowLeft size={16} />}
+        >
           Explore Products
         </Button>
       </Link>
