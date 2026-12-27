@@ -812,7 +812,7 @@ function CheckoutPageContent() {
               You need to be logged in with your KickAt account to select delivery addresses, review cart totals, and place orders securely.
             </p>
             <Link
-              href="/auth/login?redirect=/checkout"
+              href="/login?redirect=/checkout"
               className={styles.nextStepBtnAlt}
               style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', margin: '0 auto' }}
             >

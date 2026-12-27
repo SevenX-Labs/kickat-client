@@ -113,6 +113,12 @@ const nextConfig: NextConfig = {
         destination: "/checkout/place-order",
         permanent: true,
       },
+      // The fish shop is called aquarium
+      {
+        source: "/:list(category|categories)/fish",
+        destination: "/category/aquarium",
+        permanent: false,
+      },
     ];
   },
 };
