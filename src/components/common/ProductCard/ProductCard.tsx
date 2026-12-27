@@ -85,6 +85,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
   const currentPrice = pricing.effectivePrice;
   const currentOriginalPrice = pricing.originalPrice;
   const isVipPriceApplied = pricing.isVipActive;
+  const isPriceWaiting = isVip && product.vipPrice === undefined;
 
   const isOutOfStock = (product.stock ?? 1) <= 0;
 
@@ -274,12 +275,12 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
             </div>
           )}
 
-          <div className={styles.gridPriceRow}>
-            <span className={styles.gridPrice}>₹{currentPrice.toLocaleString('en-IN')}</span>
+          <div className={styles.gridPriceRow} data-price-wait={isPriceWaiting || undefined}>
+            <span className={styles.gridPrice} data-price="main">₹{currentPrice.toLocaleString('en-IN')}</span>
             {currentOriginalPrice && (
-              <span className={styles.gridOriginalPrice}>₹{currentOriginalPrice.toLocaleString('en-IN')}</span>
+              <span className={styles.gridOriginalPrice} data-price="">₹{currentOriginalPrice.toLocaleString('en-IN')}</span>
             )}
-            {discountPercent ? <span className={styles.gridDiscount}>{discountPercent}% off</span> : null}
+            {discountPercent ? <span className={styles.gridDiscount} data-price="">{discountPercent}% off</span> : null}
             {isVipPriceApplied && <span className={styles.gridVip}>VIP price</span>}
           </div>
 
@@ -367,11 +368,11 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
         )}
 
         {/* Price Row */}
-        <div className={styles.priceContainer}>
+        <div className={styles.priceContainer} data-price-wait={isPriceWaiting || undefined}>
           <div className={styles.priceRowUpper}>
-            <span className={styles.cardPrice}>₹{currentPrice.toLocaleString()}</span>
+            <span className={styles.cardPrice} data-price="main">₹{currentPrice.toLocaleString()}</span>
             {currentOriginalPrice && (
-              <span className={styles.originalPrice}>₹{currentOriginalPrice.toLocaleString()}</span>
+              <span className={styles.originalPrice} data-price="">₹{currentOriginalPrice.toLocaleString()}</span>
             )}
           </div>
           {isVipPriceApplied && (
@@ -384,7 +385,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
             </span>
           )}
           {discountPercent && (
-            <span className={styles.discountTag}>{discountPercent}% OFF</span>
+            <span className={styles.discountTag} data-price="">{discountPercent}% OFF</span>
           )}
         </div>
 

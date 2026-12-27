@@ -3083,12 +3083,6 @@
 }
 
 
-.deliverySkeletonWrap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
-}
 
 .deliveryLoadingBadge {
   display: inline-flex;

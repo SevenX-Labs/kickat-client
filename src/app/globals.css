@@ -72,3 +72,19 @@ nextjs-portal,
 #next-dev-indicator {
   display: none !important;
 }
+
+/*
+ * A VIP's own prices load after the page. Until then the normal price is hidden: the main price
+ * becomes a light bar of the same size, and the old price and discount leave their space empty.
+ */
+[data-price-wait] [data-price] {
+  visibility: hidden;
+}
+
+[data-price-wait] [data-price="main"] {
+  visibility: visible;
+  color: transparent !important;
+  background: #EFE8DC;
+  border-radius: 6px;
+  user-select: none;
+}

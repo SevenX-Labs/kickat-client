@@ -78,6 +78,8 @@ export interface BackendProduct {
   updatedAt?: string;
   category?: BackendCategory;
   variants?: BackendProductVariant[];
+  /** Only from the catalogue, where `variants` has just the one for the card */
+  variantCount?: number;
   media?: BackendProductMedia[];
 }
 
@@ -172,6 +174,7 @@ export interface ProductCardData {
   baseName: string;
   price: number;
   originalPrice?: number;
+  /** Null: no VIP price. Missing: not known, because these are a guest's prices */
   vipPrice?: number | null;
   rating: number;
   reviewsCount: number;
@@ -246,7 +249,7 @@ export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
     variants.find((v) => v.isDefault) ||
     variants[0];
   // With a single variant there is nothing to choose, so the card can act on it directly
-  const onlyVariantId = variants.length === 1 ? variants[0].id : undefined;
+  const onlyVariantId = (p.variantCount ?? variants.length) === 1 ? variants[0]?.id : undefined;
 
   const priced = displayVariant || p;
   const hasDiscount = Boolean(priced.discountPrice && priced.discountPrice > 0);
@@ -263,7 +266,7 @@ export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
     baseName: p.name,
     price: hasDiscount ? (priced.discountPrice as number) : priced.price,
     originalPrice: hasDiscount ? priced.price : undefined,
-    vipPrice: priced.vipPrice ?? null,
+    vipPrice: priced.vipPrice,
     rating,
     reviewsCount,
     image:
@@ -325,7 +328,7 @@ export function transformBackendProduct(bp: BackendProduct) {
     price: effectivePrice,
     originalPrice,
     discountPrice: bp.discountPrice,
-    vipPrice: bp.vipPrice ?? null,
+    vipPrice: bp.vipPrice,
     stock: bp.stock,
     badge: bp.isBestSeller ? 'Best Seller' : bp.isTrending ? 'Trending' : undefined,
     rating: (bp.reviewsCount && bp.reviewsCount > 0) ? (bp.rating ?? 0) : 0,
@@ -359,7 +362,7 @@ export function transformBackendProduct(bp: BackendProduct) {
       sku: v.sku,
       price: v.discountPrice && v.discountPrice > 0 ? v.discountPrice : v.price,
       discountPrice: v.discountPrice,
-      vipPrice: v.vipPrice ?? null,
+      vipPrice: v.vipPrice,
       originalPrice: v.discountPrice && v.discountPrice > 0 ? v.price : undefined,
       stock: v.stock,
       attributes: v.attributes,

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { hasSessionHint, markAuthReady, setAccessToken, setOnUnauthenticated } from '../services/api';
+import { hasSessionHint, markAuthReady, setAccessToken, setOnUnauthenticated, setVipHint } from '../services/api';
 import { GUEST_KEY, customerKeyOf, dropOtherCustomers } from '../lib/customerCache';
+import { clearCustomerStorage } from '../lib/customerStorage';
 import { authService, AuthUser, AuthResponse, SendOtpResponse } from '../services/authService';
 import { SignOutModal } from '@/components/common/SignOutModal/SignOutModal';
 import modalStyles from '@/components/common/SignOutModal/SignOutModal.module.css';
@@ -80,9 +81,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           console.warn('[AuthContext] Refresh succeeded but no accessToken returned');
         }
-      } catch {
-        // If refresh fails (e.g., no active session or cookie expired), allow clean public browsing
-        setAccessToken(null);
+      } catch (err) {
+        // Without a session, browse as a guest. If only the connection failed, or the customer left
+        // the page meanwhile, there may still be one: the next page must know that and try again.
+        const status = (err as { status?: number }).status;
+        if (status === 401 || status === 403) setAccessToken(null);
         setAccessTokenState(null);
         setUser(null);
       } finally {
@@ -197,14 +200,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const mayHaveSession = useSyncExternalStore(subscribeToNothing, hasSessionHint, () => null);
   let customerKey: string | null = GUEST_KEY;
   if (user) customerKey = customerKeyOf(user);
-  // Logged in, but the profile has not loaded (yet)
-  else if (accessTokenState) customerKey = 'customer:unknown';
+  // First, as a VIP must not be taken for a normal customer while the profile loads
   else if (isLoading && mayHaveSession !== false) customerKey = null;
+  // Logged in, but the profile could not be loaded
+  else if (accessTokenState) customerKey = 'customer:unknown';
 
   // Login, logout, an expired session, or a change of VIP status
   useEffect(() => {
     if (customerKey !== null) dropOtherCustomers(queryClient, customerKey);
   }, [queryClient, customerKey]);
+
+  const lastCustomerKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (customerKey === null) return;
+    const wasLoggedIn = lastCustomerKey.current !== null && lastCustomerKey.current !== GUEST_KEY;
+    if (customerKey === GUEST_KEY && wasLoggedIn) clearCustomerStorage();
+    lastCustomerKey.current = customerKey;
+  }, [customerKey]);
+
+  // The prices hidden by PRICE_WAIT_SCRIPT. From here on each price knows whether it has to wait
+  useLayoutEffect(() => {
+    if (customerKey !== null) document.documentElement.removeAttribute('data-price-wait');
+  }, [customerKey]);
+
+  const isVip = user ? Boolean(user.isVip) : null;
+  useEffect(() => {
+    if (isVip !== null) setVipHint(isVip);
+  }, [isVip]);
 
   return (
     <AuthContext.Provider

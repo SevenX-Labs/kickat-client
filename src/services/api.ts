@@ -44,11 +44,30 @@ export function setAccessToken(token: string | null): void {
       localStorage.setItem(SESSION_HINT_KEY, '1');
     } else {
       localStorage.removeItem(SESSION_HINT_KEY);
+      localStorage.removeItem(VIP_HINT_KEY);
     }
   } catch {
     // Storage can be blocked; the in-memory token still works.
   }
 }
+
+/** Also not a credential: whether that customer was a VIP. See PRICE_WAIT_SCRIPT. */
+const VIP_HINT_KEY = 'kickat_is_vip';
+
+export function setVipHint(isVip: boolean): void {
+  try {
+    localStorage.setItem(VIP_HINT_KEY, isVip ? '1' : '0');
+  } catch {
+    // Storage can be blocked; then nobody stays logged in between visits either.
+  }
+}
+
+/**
+ * The ready-made pages have the normal prices. This runs before the browser paints them, and
+ * hides them (see globals.css) unless this is a guest or a customer known not to be a VIP.
+ * AuthProvider shows them again once it knows who the customer is.
+ */
+export const PRICE_WAIT_SCRIPT = `try{if((localStorage.getItem('${SESSION_HINT_KEY}')||localStorage.getItem('${LEGACY_TOKEN_KEY}'))&&localStorage.getItem('${VIP_HINT_KEY}')!=='0')document.documentElement.setAttribute('data-price-wait','')}catch(e){}`;
 
 /** Called by AuthProvider once the page-load session restore has settled. */
 export function markAuthReady(): void {

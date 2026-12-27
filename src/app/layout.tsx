@@ -7,6 +7,7 @@ import { QueryProvider } from "@/components/common/QueryProvider";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { WishlistProvider } from "@/context/WishlistContext";
+import { PRICE_WAIT_SCRIPT } from "@/services/api";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -58,10 +59,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      // The script below may add an attribute before React starts
+      suppressHydrationWarning
       data-scroll-behavior="smooth"
       className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${fraunces.variable} ${ibmPlexMono.variable} antialiased`}
     >
       <body className="flex flex-col min-h-screen">
+        <script dangerouslySetInnerHTML={{ __html: PRICE_WAIT_SCRIPT }} />
         <QueryProvider>
           <AuthProvider>
             <WishlistProvider>

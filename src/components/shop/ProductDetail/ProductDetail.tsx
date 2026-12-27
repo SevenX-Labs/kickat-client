@@ -79,8 +79,6 @@ export interface Product {
 interface ProductDetailProps {
   /** As a guest sees it */
   product: Product;
-  /** Shown from list data while the real page loads */
-  isPreview?: boolean;
 }
 
 function findVariant(variants: ProductVariant[], targetId?: string | null): ProductVariant | null {
@@ -107,11 +105,10 @@ function DetailWithVariant(props: ProductDetailProps) {
 
 function Detail({
   product: guestProduct,
-  isPreview = false,
   params,
 }: ProductDetailProps & { params: typeof NO_PARAMS }) {
   const router = useRouter();
-  const product = useProduct(guestProduct as ProductDetails, !isPreview) as unknown as Product;
+  const product = useProduct(guestProduct as ProductDetails) as unknown as Product;
   const selectedVariant = findVariant(product.variants ?? [], params.get('variant'));
 
   const handleSelectVariant = useCallback((variant: ProductVariant) => {
@@ -134,8 +131,8 @@ function Detail({
   });
 
   useEffect(() => {
-    if (product.id && !isPreview) trackView();
-  }, [product.id, isPreview]);
+    if (product.id) trackView();
+  }, [product.id]);
 
   const handleBackNavigation = () => {
     if (canGoBackInSite()) {
@@ -189,7 +186,6 @@ function Detail({
               product={product}
               selectedVariant={selectedVariant}
               onSelectVariant={handleSelectVariant}
-              isPreview={isPreview}
             />
           </div>
         </div>

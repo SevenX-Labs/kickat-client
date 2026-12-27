@@ -1,3 +1,4 @@
+import { RECENTLY_VIEWED_KEY } from '@/lib/customerStorage';
 import { api, waitForAccessToken } from './api';
 
 export interface RecentlyViewedProduct {
@@ -14,7 +15,6 @@ export interface RecentlyViewedProduct {
   viewedAt?: string;
 }
 
-const LOCAL_STORAGE_KEY = 'kickat_recently_viewed_items';
 
 export const userService = {
   /**
@@ -27,7 +27,7 @@ export const userService = {
     // 1. Save locally for guest / instant retrieval
     if (typeof window !== 'undefined') {
       try {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+        const stored = localStorage.getItem(RECENTLY_VIEWED_KEY);
         let list: RecentlyViewedProduct[] = stored ? JSON.parse(stored) : [];
         list = list.filter((p) => p.id !== productId);
         if (productDetails && productDetails.name) {
@@ -43,7 +43,7 @@ export const userService = {
             viewedAt: new Date().toISOString(),
           });
         }
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list.slice(0, 20)));
+        localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list.slice(0, 20)));
         window.dispatchEvent(new CustomEvent('recently-viewed-updated'));
       } catch (e) {
         console.warn('Failed to update local recently viewed:', e);
@@ -88,7 +88,7 @@ export const userService = {
     // Fallback to local storage
     if (typeof window !== 'undefined') {
       try {
-        const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
+        const stored = localStorage.getItem(RECENTLY_VIEWED_KEY);
         if (stored) {
           const list: RecentlyViewedProduct[] = JSON.parse(stored);
           if (Array.isArray(list) && list.length > 0) {

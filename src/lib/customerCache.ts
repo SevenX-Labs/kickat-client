@@ -32,7 +32,20 @@ export function dropOtherCustomers(client: QueryClient, customerKey: string): vo
  * this also covers a login or logout that happens while a request is on its way.
  */
 export function guardVipPrices<T>(customerKey: string, data: T): T {
-  return customerKey.startsWith('vip:') ? data : withoutVipPrices(data);
+  return isVipKey(customerKey) ? withKnownVipPrices(data) : withoutVipPrices(data);
+}
+
+export const isVipKey = (customerKey: string | null) => customerKey?.startsWith('vip:') ?? false;
+
+/**
+ * Some answers leave out an empty VIP price. In a VIP's data that means "no VIP price", and
+ * must not look like a guest's data, where it means "not known".
+ */
+function withKnownVipPrices<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withKnownVipPrices) as T;
+  if (value === null || typeof value !== 'object') return value;
+  const copy = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, withKnownVipPrices(child)]));
+  return ('price' in copy && copy.vipPrice === undefined ? { ...copy, vipPrice: null } : copy) as T;
 }
 
 function withoutVipPrices<T>(value: T): T {

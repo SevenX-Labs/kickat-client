@@ -8,7 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { Heart, Star, ShoppingCart, Trash2, Check, SlidersHorizontal } from 'lucide-react';
-import { BackendProductVariant } from '@/types/product';
+import { BackendProductVariant, resolveClientProductPricing } from '@/types/product';
 import styles from './HomeProductCard.module.css';
 
 export interface HomeProduct {
@@ -16,6 +16,7 @@ export interface HomeProduct {
   name: string;
   price: number;
   originalPrice?: number;
+  vipPrice?: number | null;
   rating?: number;
   reviewsCount?: number;
   image: string;
@@ -42,7 +43,13 @@ interface HomeProductCardProps {
 
 function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProductCardProps) {
   const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const isVip = Boolean(user?.isVip);
+  const { effectivePrice, originalPrice } = resolveClientProductPricing(
+    { price: product.price, originalPrice: product.originalPrice, vipPrice: product.vipPrice },
+    isVip,
+  );
+  const isPriceWaiting = isVip && product.vipPrice === undefined;
   const { isWishlisted: checkIsWishlisted, toggleWishlist } = useWishlist();
   const [isAdded, setIsAdded] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
@@ -69,12 +76,12 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
   const isWishlisted = checkIsWishlisted(productId, wishlistVariantId) || Boolean(product.isWishlisted);
 
   const discountPercent = useMemo(() => {
-    if (product.originalPrice && product.originalPrice > product.price) {
-      return Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100);
+    if (originalPrice && originalPrice > effectivePrice) {
+      return Math.round(((originalPrice - effectivePrice) / originalPrice) * 100);
     }
     if (product.badge === 'Sale') return 15;
     return null;
-  }, [product.originalPrice, product.price, product.badge]);
+  }, [originalPrice, effectivePrice, product.badge]);
 
   const brandLabel = (product.brand || 'KICKAT').toUpperCase();
 
@@ -315,15 +322,15 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
         )}
 
         {/* Price Row */}
-        <div className={styles.priceContainer}>
+        <div className={styles.priceContainer} data-price-wait={isPriceWaiting || undefined}>
           <div className={styles.priceRowUpper}>
-            <span className={styles.cardPrice}>₹{product.price.toLocaleString('en-IN')}</span>
-            {product.originalPrice && product.originalPrice > product.price && (
-              <span className={styles.originalPrice}>₹{product.originalPrice.toLocaleString('en-IN')}</span>
+            <span className={styles.cardPrice} data-price="main">₹{effectivePrice.toLocaleString('en-IN')}</span>
+            {originalPrice && originalPrice > effectivePrice && (
+              <span className={styles.originalPrice} data-price="">₹{originalPrice.toLocaleString('en-IN')}</span>
             )}
           </div>
           {discountPercent && (
-            <span className={styles.discountTag}>{discountPercent}% OFF</span>
+            <span className={styles.discountTag} data-price="">{discountPercent}% OFF</span>
           )}
         </div>
 

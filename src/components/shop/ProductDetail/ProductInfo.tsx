@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { useRouter } from "next/navigation";
 import { Star, ShoppingBag, Zap, Ruler, Minus, Plus, Check, X, Dog, Droplets, Waves, Sun, Loader2, Truck, Crown } from "lucide-react";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { DELIVERY_PINCODE_KEY } from "@/lib/customerStorage";
 import { AddressSelectionDrawer } from "./AddressSelectionDrawer";
 import { resolveClientProductPricing } from "@/types/product";
 import styles from "./ProductDetail.module.css";
@@ -18,7 +18,6 @@ interface ProductInfoProps {
   onSelectVariant?: (variant: ProductVariant) => void;
   product: Product;
   /** Shown only until the real page is ready, which then looks up the delivery address */
-  isPreview?: boolean;
 }
 
 interface DefaultAddressInfo {
@@ -27,7 +26,7 @@ interface DefaultAddressInfo {
   pincode: string;
 }
 
-export function ProductInfo({ product, selectedVariant, onSelectVariant, isPreview = false }: ProductInfoProps) {
+export function ProductInfo({ product, selectedVariant, onSelectVariant }: ProductInfoProps) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const isVip = Boolean(user?.isVip);
@@ -46,7 +45,6 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
   const [pincodeInput, setPincodeInput] = useState("");
   const [isChangingPincode, setIsChangingPincode] = useState(false);
   const [isAddressDrawerOpen, setIsAddressDrawerOpen] = useState(false);
-  const [isInitializingAddress, setIsInitializingAddress] = useState(true);
   const [isCheckingDelivery, setIsCheckingDelivery] = useState(false);
   const [deliveryEstimate, setDeliveryEstimate] = useState<DeliveryEstimateResponse | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
@@ -79,7 +77,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
         setActivePincode(cleanPin);
         setIsChangingPincode(false);
         try {
-          localStorage.setItem("kickat_delivery_pincode", cleanPin);
+          localStorage.setItem(DELIVERY_PINCODE_KEY, cleanPin);
         } catch {
           // storage fallback
         }
@@ -103,60 +101,54 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
   const hasInitializedRef = useRef(false);
   useEffect(() => {
     // Prevent duplicate init on strict-mode double-mount or fast re-renders
-    if (isPreview || hasInitializedRef.current) return;
+    if (hasInitializedRef.current) return;
     let isMounted = true;
 
     const initializeAddressAndDelivery = async () => {
-      try {
-        if (isAuthenticated) {
-          try {
-            const res: any = await profileService.getProfile();
-            if (!isMounted) return;
-            const addrs = res?.user?.addresses || res?.addresses || [];
-            if (Array.isArray(addrs) && addrs.length > 0) {
-              const def = addrs.find((a: any) => a.isDefault) || addrs[0];
-              if (def && def.pincode && /^[1-9][0-9]{5}$/.test(def.pincode.trim())) {
-                const cleanPin = def.pincode.trim();
-                const cityState = [def.city, def.state].filter(Boolean).join(", ");
-                setDefaultAddress({
-                  city: def.city,
-                  state: def.state,
-                  pincode: cleanPin,
-                });
-                setActivePincode(cleanPin);
-                setActiveCityState(cityState || null);
-                setIsUsingDefaultAddress(true);
-                setPincodeInput(cleanPin);
-                fetchDeliveryEstimateRef.current?.(cleanPin, selectedVariant?.id, selectedVariant?.shippingWeightKg || undefined);
-                hasInitializedRef.current = true;
-                return;
-              }
-            }
-          } catch (err) {
-            console.warn("Failed to fetch user default address:", err);
-          }
-        }
-
-        // If not authenticated or no default address found, check remembered pincode in localStorage
+      if (isAuthenticated) {
         try {
-          const saved = localStorage.getItem("kickat_delivery_pincode");
-          if (saved && /^[1-9][0-9]{5}$/.test(saved.trim())) {
-            const cleanPin = saved.trim();
-            setActivePincode(cleanPin);
-            setActiveCityState(null);
-            setIsUsingDefaultAddress(false);
-            setPincodeInput(cleanPin);
-            fetchDeliveryEstimateRef.current?.(cleanPin, selectedVariant?.id, selectedVariant?.shippingWeightKg || undefined);
-            hasInitializedRef.current = true;
-            return;
+          const res: any = await profileService.getProfile();
+          if (!isMounted) return;
+          const addrs = res?.user?.addresses || res?.addresses || [];
+          if (Array.isArray(addrs) && addrs.length > 0) {
+            const def = addrs.find((a: any) => a.isDefault) || addrs[0];
+            if (def && def.pincode && /^[1-9][0-9]{5}$/.test(def.pincode.trim())) {
+              const cleanPin = def.pincode.trim();
+              const cityState = [def.city, def.state].filter(Boolean).join(", ");
+              setDefaultAddress({
+                city: def.city,
+                state: def.state,
+                pincode: cleanPin,
+              });
+              setActivePincode(cleanPin);
+              setActiveCityState(cityState || null);
+              setIsUsingDefaultAddress(true);
+              setPincodeInput(cleanPin);
+              fetchDeliveryEstimateRef.current?.(cleanPin, selectedVariant?.id, selectedVariant?.shippingWeightKg || undefined);
+              hasInitializedRef.current = true;
+              return;
+            }
           }
-        } catch {
-          // storage fallback
+        } catch (err) {
+          console.warn("Failed to fetch user default address:", err);
         }
-      } finally {
-        if (isMounted) {
-          setIsInitializingAddress(false);
+      }
+
+      // If not authenticated or no default address found, check remembered pincode in localStorage
+      try {
+        const saved = localStorage.getItem(DELIVERY_PINCODE_KEY);
+        if (saved && /^[1-9][0-9]{5}$/.test(saved.trim())) {
+          const cleanPin = saved.trim();
+          setActivePincode(cleanPin);
+          setActiveCityState(null);
+          setIsUsingDefaultAddress(false);
+          setPincodeInput(cleanPin);
+          fetchDeliveryEstimateRef.current?.(cleanPin, selectedVariant?.id, selectedVariant?.shippingWeightKg || undefined);
+          hasInitializedRef.current = true;
+          return;
         }
+      } catch {
+        // storage fallback
       }
     };
 
@@ -166,7 +158,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
       isMounted = false;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, isPreview]);
+  }, [isAuthenticated]);
 
   // 2. Re-check estimate whenever variant changes (uses ref to avoid circular deps)
   const prevVariantIdRef = useRef<string | undefined>(selectedVariant?.id);
@@ -217,6 +209,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
   const effectivePrice = pricing.effectivePrice;
   const effectiveOriginalPrice = pricing.originalPrice;
   const isVipPriceApplied = pricing.isVipActive;
+  const isPriceWaiting = isVip && (selectedVariant ?? product).vipPrice === undefined;
 
   const currentStock = selectedVariant && selectedVariant.stock !== undefined
     ? selectedVariant.stock
@@ -417,10 +410,10 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
 
       {/* Price & Stock Status Row */}
       <div className={styles.priceContainer}>
-        <div className={styles.priceRowMain}>
-          <span className={styles.currentPrice}>₹{effectivePrice.toLocaleString()}</span>
+        <div className={styles.priceRowMain} data-price-wait={isPriceWaiting || undefined}>
+          <span className={styles.currentPrice} data-price="main">₹{effectivePrice.toLocaleString()}</span>
           {effectiveOriginalPrice && effectiveOriginalPrice > effectivePrice && (
-            <span className={styles.originalPrice}>₹{effectiveOriginalPrice.toLocaleString()}</span>
+            <span className={styles.originalPrice} data-price="">₹{effectiveOriginalPrice.toLocaleString()}</span>
           )}
           {isVipPriceApplied && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-800 border border-amber-300">
@@ -429,7 +422,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
             </span>
           )}
           {discountPercent && (
-            <span className={styles.discountBadge}>{discountPercent}% OFF</span>
+            <span className={styles.discountBadge} data-price="">{discountPercent}% OFF</span>
           )}
 
           {/* In Stock / Availability Pill aligned in price row */}
@@ -463,7 +456,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
             <span className={styles.selectorTitle}>Select Variety / Size</span>
           </div>
 
-          <div className={styles.varietyCardsGrid}>
+          <div className={styles.varietyCardsGrid} data-price-wait={isPriceWaiting || undefined}>
             {variants.map((variant) => {
               const isSelected = selectedVariant?.id === variant.id;
               const isVarOutOfStock = variant.stock <= 0;
@@ -498,7 +491,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
                   className={`${styles.varietyOptionCard} ${isSelected ? styles.varietyOptionCardActive : ""} ${isVarOutOfStock ? styles.varietyOptionCardDisabled : ""}`}
                   onClick={() => onSelectVariant?.(variant)}
                   aria-pressed={isSelected}
-                  title={isVarOutOfStock ? `${displayLabel} (Out of stock)` : `${displayLabel} - ₹${varPrice}`}
+                  title={isVarOutOfStock ? `${displayLabel} (Out of stock)` : isPriceWaiting ? displayLabel : `${displayLabel} - ₹${varPrice}`}
                 >
                   <div className={styles.varietyCardHeaderRow}>
                     <span className={styles.varietyCardName}>{displayLabel}</span>
@@ -509,12 +502,12 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
                     )}
                   </div>
                   <div className={styles.varietyCardDetailsRow}>
-                    <span className={styles.varietyCardPrice}>₹{varPrice.toLocaleString()}</span>
+                    <span className={styles.varietyCardPrice} data-price="main">₹{varPrice.toLocaleString()}</span>
                     {varOrigPrice && varOrigPrice > varPrice && (
-                      <span className={styles.varietyCardOrigPrice}>₹{varOrigPrice.toLocaleString()}</span>
+                      <span className={styles.varietyCardOrigPrice} data-price="">₹{varOrigPrice.toLocaleString()}</span>
                     )}
                     {varDiscount ? (
-                      <span className={styles.varietyCardDiscount}>{varDiscount}% OFF</span>
+                      <span className={styles.varietyCardDiscount} data-price="">{varDiscount}% OFF</span>
                     ) : isVarOutOfStock ? (
                       <span className={styles.varietyStockText}>Out of stock</span>
                     ) : null}
@@ -530,18 +523,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant, isPrevi
 
       {/* Compact Customer Delivery Estimate Section */}
       <div className={styles.deliveryEstimateSection}>
-        {isInitializingAddress ? (
-          <>
-            <div className={styles.deliveryHeaderRow}>
-              <span className={styles.deliveryIconWrap}><Truck size={16} color="#F99205" /></span>
-              <span className={styles.deliveryHeading}>Delivery</span>
-            </div>
-            <div className={styles.deliverySkeletonWrap}>
-              <Skeleton style={{ height: "14px", width: "55%", borderRadius: "4px" }} />
-              <Skeleton style={{ height: "20px", width: "42%", borderRadius: "6px", marginTop: "4px" }} />
-            </div>
-          </>
-        ) : activePincode && !isChangingPincode ? (
+        {activePincode && !isChangingPincode ? (
           <>
             <div className={styles.deliveryHeaderRow}>
               <span className={styles.deliveryIconWrap}><Truck size={16} color="#F99205" /></span>

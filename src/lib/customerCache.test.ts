@@ -35,6 +35,11 @@ describe('guardVipPrices', () => {
     expect(guarded.products[0].variants[0]).toEqual({ id: 'v1', price: 1000 });
   });
 
+  it('marks products without a VIP price for a VIP, so they do not wait for one', () => {
+    const guarded = guardVipPrices(VIP, { products: [{ id: 'p2', price: 5, variants: [{ id: 'v', price: 5 }] }] });
+    expect(guarded.products[0]).toEqual({ id: 'p2', price: 5, vipPrice: null, variants: [{ id: 'v', price: 5, vipPrice: null }] });
+  });
+
   it('does not change the original, and accepts empty answers', () => {
     guardVipPrices(GUEST_KEY, response);
     expect(response.products[0].vipPrice).toBe(600);
