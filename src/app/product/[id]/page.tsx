@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { ProductDetail } from '@/components/shop/ProductDetail/ProductDetail';
-import { ProductDetailSkeleton } from '@/components/shop/ProductDetail/ProductDetailSkeleton';
+import { ProductLoading } from '@/components/shop/ProductDetail/ProductLoading';
 import { productService } from '@/services/productService';
 import { transformBackendProduct } from '@/types/product';
 import Link from 'next/link';
@@ -39,11 +39,13 @@ async function ProductContent({
     : undefined;
 
   let product = null;
+  let fetchedAt = 0;
 
   try {
     const res = await productService.getProductById(idOrSlug);
     if (res.success && res.product) {
       product = transformBackendProduct(res.product);
+      fetchedAt = Date.now();
     }
   } catch (err) {
     console.error('Failed to load product by id/slug:', idOrSlug, err);
@@ -80,7 +82,7 @@ async function ProductContent({
     );
   }
 
-  return <ProductDetail product={product as any} initialVariantId={initialVariantId} />;
+  return <ProductDetail product={product as any} fetchedAt={fetchedAt} initialVariantId={initialVariantId} />;
 }
 
 export default async function ProductPage({
@@ -91,7 +93,7 @@ export default async function ProductPage({
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   return (
-    <Suspense fallback={<ProductDetailSkeleton />}>
+    <Suspense fallback={<ProductLoading />}>
       <ProductContent params={params} searchParams={searchParams} />
     </Suspense>
   );

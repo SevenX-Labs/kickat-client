@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from 'react';
 import { Star } from 'lucide-react';
 import styles from './CustomerReviews.module.css';
-import { testimonialService, TestimonialItem } from '@/services/testimonialService';
+import { useTestimonials } from '@/hooks/queries';
+import type { TestimonialItem } from '@/services/testimonialService';
 
 const AVATAR_COLORS = ["#333F2B", "#E7A03B", "#8B6F4E", "#5B7553", "#A0522D", "#2E5B88", "#7C3AED"];
 
@@ -46,55 +46,26 @@ function ReviewCard({ review }: { review: DisplayReview }) {
 }
 
 export function CustomerReviews() {
-  const [reviewsList, setReviewsList] = useState<DisplayReview[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data = [] } = useTestimonials(8);
+  const reviewsList: DisplayReview[] = data
+    .map((item: TestimonialItem, idx: number) => {
+      const content = item.content || item.comment || "";
+      const petInfo = item.petName
+        ? `${item.petName} · ${item.petType || item.petSpecies || item.role || "Pet"}`
+        : (item.petType || item.petSpecies || item.role || item.location || "Verified Buyer");
 
-  useEffect(() => {
-    let isMounted = true;
-    async function loadTestimonials() {
-      try {
-        const res = await testimonialService.getTestimonials(8);
-        if (isMounted && res && res.success && Array.isArray(res.data) && res.data.length > 0) {
-          const mapped: DisplayReview[] = res.data
-            .map((item: TestimonialItem, idx: number) => {
-              const content = item.content || item.comment || "";
-              const petInfo = item.petName
-                ? `${item.petName} · ${item.petType || item.petSpecies || item.role || "Pet"}`
-                : (item.petType || item.petSpecies || item.role || item.location || "Verified Buyer");
+      return {
+        author: item.name || "Pet Parent",
+        pet: petInfo,
+        initial: (item.name || "P").charAt(0).toUpperCase(),
+        avatarColor: AVATAR_COLORS[idx % AVATAR_COLORS.length],
+        content,
+        rating: item.rating || 5.0,
+      };
+    })
+    .filter((review) => Boolean(review.content));
 
-              return {
-                author: item.name || "Pet Parent",
-                pet: petInfo,
-                initial: (item.name || "P").charAt(0).toUpperCase(),
-                avatarColor: AVATAR_COLORS[idx % AVATAR_COLORS.length],
-                content,
-                rating: item.rating || 5.0,
-              };
-            })
-            .filter((review) => Boolean(review.content));
-
-          setReviewsList(mapped);
-        } else if (isMounted) {
-          setReviewsList([]);
-        }
-      } catch (err) {
-        console.warn("Failed to load testimonials:", err);
-        if (isMounted) {
-          setReviewsList([]);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    }
-    loadTestimonials();
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  if (isLoading || reviewsList.length === 0) {
+  if (reviewsList.length === 0) {
     return null;
   }
 

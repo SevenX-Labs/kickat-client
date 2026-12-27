@@ -1,10 +1,12 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { CheckCircle2 } from 'lucide-react';
-import { markAuthReady, setAccessToken, setOnUnauthenticated } from '../services/api';
+import { hasSessionHint, markAuthReady, setAccessToken, setOnUnauthenticated } from '../services/api';
+import { GUEST_KEY, customerKeyOf, dropOtherCustomers } from '../lib/customerCache';
 import { authService, AuthUser, AuthResponse, SendOtpResponse } from '../services/authService';
 import { SignOutModal } from '@/components/common/SignOutModal/SignOutModal';
 import modalStyles from '@/components/common/SignOutModal/SignOutModal.module.css';
@@ -14,6 +16,8 @@ interface AuthContextType {
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** Whose data the page may show and cache; null while a returning customer's login is restored */
+  customerKey: string | null;
   sendMobileOtp: (phone: string) => Promise<SendOtpResponse>;
   verifyMobileOtp: (phone: string, otp: string) => Promise<AuthResponse>;
   sendEmailOtp: (email: string) => Promise<SendOtpResponse>;
@@ -25,6 +29,8 @@ interface AuthContextType {
   showSignOutModal: () => void;
   setUser: React.Dispatch<React.SetStateAction<AuthUser | null>>;
 }
+
+const subscribeToNothing = () => () => {};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -186,6 +192,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const isAuthenticated = Boolean(accessTokenState && user);
 
+  const queryClient = useQueryClient();
+  // Not known while the page hydrates. Taking everyone for a guest there would load all data twice
+  const mayHaveSession = useSyncExternalStore(subscribeToNothing, hasSessionHint, () => null);
+  let customerKey: string | null = GUEST_KEY;
+  if (user) customerKey = customerKeyOf(user);
+  // Logged in, but the profile has not loaded (yet)
+  else if (accessTokenState) customerKey = 'customer:unknown';
+  else if (isLoading && mayHaveSession !== false) customerKey = null;
+
+  // Login, logout, an expired session, or a change of VIP status
+  useEffect(() => {
+    if (customerKey !== null) dropOtherCustomers(queryClient, customerKey);
+  }, [queryClient, customerKey]);
+
   return (
     <AuthContext.Provider
       value={{
@@ -193,6 +213,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accessToken: accessTokenState,
         isAuthenticated,
         isLoading,
+        customerKey,
         sendMobileOtp,
         verifyMobileOtp,
         sendEmailOtp,

@@ -55,19 +55,23 @@ export function markAuthReady(): void {
   resolveAuthReady();
 }
 
+/** Whether this browser was logged in when it last used the site. */
+export function hasSessionHint(): boolean {
+  try {
+    return localStorage.getItem(SESSION_HINT_KEY) !== null;
+  } catch {
+    // Treat blocked storage as a guest.
+    return false;
+  }
+}
+
 /**
  * Resolves with the access token once any existing session has been restored.
  * Guests are not delayed.
  */
 export async function waitForAccessToken(): Promise<string | null> {
-  if (!accessTokenInMemory && typeof window !== 'undefined') {
-    let hasSession = false;
-    try {
-      hasSession = localStorage.getItem(SESSION_HINT_KEY) !== null;
-    } catch {
-      // Treat blocked storage as a guest.
-    }
-    if (hasSession) await authReady;
+  if (!accessTokenInMemory && typeof window !== 'undefined' && hasSessionHint()) {
+    await authReady;
   }
   return accessTokenInMemory;
 }
@@ -225,7 +229,7 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
     } catch {
       errorMessage = response.statusText;
     }
-    throw new Error(errorMessage);
+    throw Object.assign(new Error(errorMessage), { status: response.status });
   }
 
   if (response.status === 204 || response.headers.get('content-length') === '0') {

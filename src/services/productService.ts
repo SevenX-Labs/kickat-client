@@ -24,8 +24,6 @@ import {
   SingleProductResponse,
 } from '@/types/product';
 
-const variantsCache: Record<string, BackendProductVariant[]> = {};
-
 export function deduplicateVariants(variants: BackendProductVariant[]): BackendProductVariant[] {
   if (!Array.isArray(variants)) return [];
   const seenIds = new Set<string>();
@@ -57,15 +55,9 @@ export async function enrichProductsWithVariants(products: BackendProduct[]): Pr
   await Promise.all(
     variableProducts.map(async (p) => {
       try {
-        if (variantsCache[p.id]) {
-          p.variants = variantsCache[p.id];
-          return;
-        }
         const res = await api<ProductVariantsResponse>(`/products/${encodeURIComponent(p.id)}/variants`, { method: 'GET' });
         if (res.success && Array.isArray(res.variants)) {
-          const deduped = deduplicateVariants(res.variants);
-          variantsCache[p.id] = deduped;
-          p.variants = deduped;
+          p.variants = deduplicateVariants(res.variants);
         }
       } catch (err) {
         // silent fallback
@@ -124,14 +116,9 @@ export const productService = {
    * Fetch product variants with SKU, pricing, attributes and stock
    */
   async getProductVariants(id: string): Promise<ProductVariantsResponse> {
-    if (variantsCache[id]) {
-      return { success: true, productId: id, variants: variantsCache[id] };
-    }
     const res = await api<ProductVariantsResponse>(`/products/${encodeURIComponent(id)}/variants`, { method: 'GET' });
     if (res && res.success && Array.isArray(res.variants)) {
-      const deduped = deduplicateVariants(res.variants);
-      variantsCache[id] = deduped;
-      return { success: true, productId: id, variants: deduped };
+      return { success: true, productId: id, variants: deduplicateVariants(res.variants) };
     }
     return res;
   },
@@ -162,22 +149,13 @@ export const productService = {
 
   /**
    * GET /api/v1/products/:id/related
-   * Fetch related products based on category and species with in-memory caching
+   * Fetch related products based on category and species
    */
   async getRelatedProducts(id: string, limit: number = 8): Promise<RelatedProductsResponse> {
-    const cacheKey = `${id}-${limit}`;
-    if ((globalThis as any).__kickat_related_cache?.has(cacheKey)) {
-      return (globalThis as any).__kickat_related_cache.get(cacheKey);
-    }
-
     try {
       const res = await api<RelatedProductsResponse>(`/products/${encodeURIComponent(id)}/related?limit=${limit}`, { method: 'GET' });
       if (res && Array.isArray(res.relatedProducts)) {
         await enrichProductsWithVariants(res.relatedProducts);
-        if (!(globalThis as any).__kickat_related_cache) {
-          (globalThis as any).__kickat_related_cache = new Map<string, RelatedProductsResponse>();
-        }
-        (globalThis as any).__kickat_related_cache.set(cacheKey, res);
       }
       return res;
     } catch (err: any) {

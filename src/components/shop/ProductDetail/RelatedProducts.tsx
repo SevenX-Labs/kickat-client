@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import ProductCard from '@/components/common/ProductCard/ProductCard';
 import { Skeleton } from '@/components/ui/Skeleton';
-import { productService } from '@/services/productService';
-import { mapBackendProductListToCards } from '@/types/product';
+import { useProductRow, useRelatedProducts } from '@/hooks/queries';
+import { mapBackendProductListToCards, type ProductCardData } from '@/types/product';
 import styles from './RelatedProducts.module.css';
 import { Product } from './ProductDetail';
 
@@ -14,65 +13,28 @@ interface RelatedProductsProps {
   currentProduct?: Product;
 }
 
+function dedupeCards(cards: ProductCardData[]): ProductCardData[] {
+  const seen = new Set<string>();
+  return cards.filter((c) => {
+    if (!c || !c.id) return false;
+    const key = c.variantId
+      ? `${c.id}-${c.variantId}`
+      : `${c.id}-${(c.variantName || c.name || 'base').trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function RelatedProducts({ currentProduct }: RelatedProductsProps) {
-  const [related, setRelated] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const fetchedTargetRef = useRef<string | null>(null);
+  const currentId = currentProduct?.id;
+  // Product page: related products. Cart page: what is trending.
+  const relatedQuery = useRelatedProducts(currentId, 6);
+  const trendingQuery = useProductRow('trending', 6, !currentId);
+  const { data = [], isPending: loading } = currentId ? relatedQuery : trendingQuery;
 
-  useEffect(() => {
-    let isMounted = true;
-    const targetKey = currentProduct?.id || 'trending';
-
-    if (fetchedTargetRef.current === targetKey && related.length > 0) {
-      return;
-    }
-
-    const fetchRelated = async () => {
-      setLoading(true);
-      try {
-        const dedupeCards = (cards: any[]) => {
-          const seen = new Set<string>();
-          return cards.filter((c) => {
-            if (!c || !c.id) return false;
-            const key = c.variantId
-              ? `${c.id}-${c.variantId}`
-              : `${c.id}-${(c.variantName || c.name || 'base').trim().toLowerCase()}`;
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
-          });
-        };
-
-        if (currentProduct?.id) {
-          // Product detail page context: fetch related products
-          const res = await productService.getRelatedProducts(currentProduct.id, 6);
-          if (isMounted && res.success && Array.isArray(res.relatedProducts)) {
-            const filtered = res.relatedProducts.filter((p) => p.id !== currentProduct.id);
-            const mapped = mapBackendProductListToCards(filtered);
-            setRelated(dedupeCards(mapped).slice(0, 4));
-          }
-        } else {
-          // Cart page context: fetch live trending / best-sellers
-          const res = await productService.getTrending(6);
-          if (isMounted && res.success && Array.isArray(res.products)) {
-            const mapped = mapBackendProductListToCards(res.products);
-            setRelated(dedupeCards(mapped).slice(0, 4));
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load related products:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-
-    fetchedTargetRef.current = targetKey;
-    fetchRelated();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentProduct?.id]);
+  const others = data.filter((p) => p.id !== currentId);
+  const related = dedupeCards(mapBackendProductListToCards(others)).slice(0, 4);
 
   if (!loading && related.length === 0) {
     return null;

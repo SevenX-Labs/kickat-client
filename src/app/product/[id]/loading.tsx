@@ -1,5 +1,5 @@
-import { ProductDetailSkeleton } from '@/components/shop/ProductDetail/ProductDetailSkeleton';
+import { ProductLoading } from '@/components/shop/ProductDetail/ProductLoading';
 
 export default function Loading() {
-  return <ProductDetailSkeleton />;
+  return <ProductLoading />;
 }

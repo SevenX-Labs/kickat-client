@@ -6,6 +6,7 @@ export interface RecentlyViewedProduct {
   slug?: string;
   price: number;
   discountPrice?: number;
+  vipPrice?: number | null;
   rating?: number;
   imageUrl?: string;
   stock?: number;

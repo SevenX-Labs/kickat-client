@@ -29,6 +29,14 @@ export function getScrollPosition(entryKey: string): number {
   return positions.get(entryKey) ?? 0;
 }
 
+/**
+ * True when the entry was on screen before, which means Back or Forward led to it: every new
+ * visit gets a new key. Without the Navigation API this is unknown, so false.
+ */
+export function wasEntryShown(entryKey: string): boolean {
+  return getNavigation() !== undefined && positions.has(entryKey);
+}
+
 /** True when the previous history entry is another page of this site. */
 export function canGoBackInSite(): boolean {
   const index = getNavigation()?.currentEntry?.index;

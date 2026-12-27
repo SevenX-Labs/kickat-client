@@ -1,64 +1,47 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, Sparkles, BookOpen, Clock, Search, Loader2 } from "lucide-react";
 import { Footer } from "@/components/common/Footer";
-import { blogService } from "@/services/blogService";
-import { BlogPost } from "@/types/blog";
+import { useBlogCategories, useBlogs } from "@/hooks/queries";
+import { NO_PARAMS, toPageNumber, useDelayedInput, useUrlFilters } from "@/hooks/useUrlFilters";
 import SafeImage from "@/components/ui/SafeImage";
 
+const FILTER_DEFAULTS = { category: 'All', q: '', page: '1' };
+
+/** Reads the filters from the URL. The fallback keeps the page's text in the static HTML. */
 export default function BlogsPage() {
-  const [blogs, setBlogs] = useState<BlogPost[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
+  return (
+    <Suspense fallback={<Blogs params={NO_PARAMS} />}>
+      <BlogsWithFilters />
+    </Suspense>
+  );
+}
 
-  // Load Categories from Server
-  useEffect(() => {
-    async function loadCategories() {
-      try {
-        const res = await blogService.getBlogCategories();
-        if (res && res.success && Array.isArray(res.categories)) {
-          setCategories(res.categories);
-        }
-      } catch (err) {
-        console.warn("Could not load blog categories:", err);
-      }
-    }
-    loadCategories();
-  }, []);
+function BlogsWithFilters() {
+  return <Blogs params={useSearchParams()} />;
+}
 
-  // Load Blogs from Server
-  const fetchBlogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await blogService.getBlogs({
-        page,
-        limit: 9,
-        category: activeCategory !== "All" ? activeCategory : undefined,
-        search: searchQuery.trim() ? searchQuery.trim() : undefined,
-      });
+function Blogs({ params }: { params: typeof NO_PARAMS }) {
+  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, params);
+  const activeCategory = filters.category;
+  const page = toPageNumber(filters.page);
+  const search = useDelayedInput(filters.q, (q) => setFilters({ q, page: "1" }));
+  const searchQuery = search.draft;
 
-      const fetchedList = res?.data || res?.blogs || [];
-      setBlogs(fetchedList);
-      if (res?.meta) {
-        setTotalPages(res.meta.totalPages || 1);
-      }
-    } catch (err) {
-      console.error("Failed to fetch blogs from API:", err);
-      setBlogs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, activeCategory, searchQuery]);
+  const { data: categories = [] } = useBlogCategories();
+  const { data, isPending: loading } = useBlogs({
+    page,
+    limit: 9,
+    category: activeCategory !== "All" ? activeCategory : undefined,
+    search: filters.q.trim() || undefined,
+  });
+  const blogs = data?.data || data?.blogs || [];
+  const totalPages = data?.meta?.totalPages || 1;
 
-  useEffect(() => {
-    fetchBlogs();
-  }, [fetchBlogs]);
+  const goToPage = (next: number) => setFilters({ page: String(next) }, { push: true });
 
   const categoryPills = ["All", ...categories];
 
@@ -95,8 +78,7 @@ export default function BlogsPage() {
                 placeholder="Search pet care articles, nutrition tips..."
                 value={searchQuery}
                 onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setPage(1);
+                  search.change(e.target.value);
                 }}
                 className="w-full pl-11 pr-4 py-3 rounded-xl bg-white text-[#1A1612] placeholder-[#888276] text-sm font-medium outline-none border border-transparent focus:border-[#F99205] shadow-sm"
               />
@@ -111,8 +93,7 @@ export default function BlogsPage() {
               <button
                 key={cat}
                 onClick={() => {
-                  setActiveCategory(cat);
-                  setPage(1);
+                  setFilters({ category: cat, page: "1" });
                 }}
                 className={`px-4 py-2 rounded-full text-xs font-bold tracking-wide transition-all whitespace-nowrap cursor-pointer ${
                   activeCategory.toUpperCase() === cat.toUpperCase()
@@ -161,8 +142,8 @@ export default function BlogsPage() {
               {(searchQuery || activeCategory !== "All") && (
                 <button
                   onClick={() => {
-                    setActiveCategory("All");
-                    setSearchQuery("");
+                    search.reset("");
+                    setFilters(FILTER_DEFAULTS);
                   }}
                   className="px-5 py-2.5 bg-[#1A1612] text-white rounded-xl text-xs font-bold hover:bg-[#F99205] transition-colors cursor-pointer"
                 >
@@ -239,7 +220,7 @@ export default function BlogsPage() {
             <div className="flex justify-center gap-2 mt-12">
               <button
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                onClick={() => goToPage(page - 1)}
                 className="px-4 py-2 rounded-xl border border-[#EBE5DB] bg-white text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 Previous
@@ -249,7 +230,7 @@ export default function BlogsPage() {
               </span>
               <button
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                onClick={() => goToPage(page + 1)}
                 className="px-4 py-2 rounded-xl border border-[#EBE5DB] bg-white text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 Next

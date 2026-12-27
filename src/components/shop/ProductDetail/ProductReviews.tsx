@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { Star, Edit3, ArrowRight, MessageSquare, Loader2, ThumbsUp, CheckCircle2, MessageSquareHeart } from 'lucide-react';
 import Image from 'next/image';
 import styles from './ProductDetail.module.css';
 import { Product } from './ProductDetail';
 import { ReviewsDrawer } from './ReviewsDrawer';
+import { useProductReviews } from '@/hooks/queries';
 import { reviewService } from '@/services/reviewService';
-import { ReviewSummaryData, ReviewItem } from '@/types/review';
 
 interface ProductReviewsProps {
   product: Product;
@@ -38,38 +38,12 @@ function formatRelativeTime(dateString: string): string {
 
 export function ProductReviews({ product }: ProductReviewsProps) {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [summary, setSummary] = useState<ReviewSummaryData | null>(null);
-  const [liveReviews, setLiveReviews] = useState<ReviewItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const { data, isPending: isLoading } = useProductReviews(product.id);
+  const summary = data?.summary ?? null;
+  const liveReviews = data?.reviews ?? [];
   const [helpfulVotes, setHelpfulVotes] = useState<Record<string, boolean>>({});
   const [helpfulCountMap, setHelpfulCountMap] = useState<Record<string, number>>({});
   const [previewPhoto, setPreviewPhoto] = useState<string | null>(null);
-
-  const fetchSummaryAndReviews = useCallback(async () => {
-    if (!product?.id) return;
-    setIsLoading(true);
-    try {
-      const [sumRes, revRes] = await Promise.allSettled([
-        reviewService.getReviewSummary(product.id),
-        reviewService.getReviews({ productId: product.id, limit: 50, sort: 'newest' }),
-      ]);
-
-      if (sumRes.status === 'fulfilled' && sumRes.value?.summary) {
-        setSummary(sumRes.value.summary);
-      }
-      if (revRes.status === 'fulfilled' && revRes.value?.reviews) {
-        setLiveReviews(revRes.value.reviews);
-      }
-    } catch (err) {
-      console.warn('Could not load live reviews:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [product?.id]);
-
-  useEffect(() => {
-    fetchSummaryAndReviews();
-  }, [fetchSummaryAndReviews]);
 
   const totalReviewsCount = summary?.totalReviews ?? liveReviews.length ?? (product.reviewsCount || 0);
   const avgRating = summary?.averageRating || (totalReviewsCount > 0 ? (liveReviews.reduce((acc, r) => acc + r.rating, 0) / (liveReviews.length || 1)) : product.rating || 0);

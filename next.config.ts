@@ -39,6 +39,9 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   experimental: {
     optimizePackageImports: ["lucide-react", "lenis"],
+    // Reopen a visited page without asking the server again. Safe because pages are
+    // rendered as a guest; anything personal is loaded in the browser.
+    staleTimes: { dynamic: 300, static: 300 },
   },
   images: {
     formats: ["image/avif", "image/webp"],

@@ -17,6 +17,8 @@ interface ProductInfoProps {
   selectedVariant?: ProductVariant | null;
   onSelectVariant?: (variant: ProductVariant) => void;
   product: Product;
+  /** Shown only until the real page is ready, which then looks up the delivery address */
+  isPreview?: boolean;
 }
 
 interface DefaultAddressInfo {
@@ -25,7 +27,7 @@ interface DefaultAddressInfo {
   pincode: string;
 }
 
-export function ProductInfo({ product, selectedVariant, onSelectVariant }: ProductInfoProps) {
+export function ProductInfo({ product, selectedVariant, onSelectVariant, isPreview = false }: ProductInfoProps) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const isVip = Boolean(user?.isVip);
@@ -101,7 +103,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
   const hasInitializedRef = useRef(false);
   useEffect(() => {
     // Prevent duplicate init on strict-mode double-mount or fast re-renders
-    if (hasInitializedRef.current) return;
+    if (isPreview || hasInitializedRef.current) return;
     let isMounted = true;
 
     const initializeAddressAndDelivery = async () => {
@@ -164,7 +166,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
       isMounted = false;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isPreview]);
 
   // 2. Re-check estimate whenever variant changes (uses ref to avoid circular deps)
   const prevVariantIdRef = useRef<string | undefined>(selectedVariant?.id);

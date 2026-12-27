@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import ProductCard from '../common/ProductCard/ProductCard';
 import {
   Search,
@@ -17,9 +17,9 @@ import {
   Loader2,
   Filter,
 } from 'lucide-react';
-import { categoryService } from '@/services/categoryService';
-import { Category, CategoryProductsQuery } from '@/types/category';
-import { enrichProductsWithVariants } from '@/services/productService';
+import { useCategories, useCategory, useCategoryProducts } from '@/hooks/queries';
+import { toPageNumber, useDelayedInput, useUrlFilters } from '@/hooks/useUrlFilters';
+import { Category } from '@/types/category';
 import { mapBackendProductListToCards } from '@/types/product';
 import { Skeleton } from '@/components/ui/Skeleton';
 import styles from './CategoryListing.module.css';
@@ -30,39 +30,46 @@ interface CategoryListingProps {
 }
 
 const ITEMS_PER_PAGE = 12;
+const NO_CATEGORIES: Category[] = [];
+
+/** The sort names used in the URL and the drop-downs, as the API calls them */
+const API_SORT: Record<string, string> = {
+  'price-low': 'price_asc',
+  'price-high': 'price_desc',
+  rating: 'rating',
+  newest: 'newest',
+};
+
+const MAX_PRICE = 6000;
+const TOP_RATING = 4.5;
+const FILTER_DEFAULTS = {
+  sort: 'featured',
+  maxPrice: String(MAX_PRICE),
+  inStock: '',
+  minRating: '0',
+  q: '',
+  page: '1',
+};
 
 export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListingProps) {
   const router = useRouter();
+  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, useSearchParams());
 
-  // Category and Tree State
-  const [category, setCategory] = useState<Category | null>(null);
-  const [categoryTree, setCategoryTree] = useState<Category[]>([]);
-  const [parentCategory, setParentCategory] = useState<Category | null>(null);
+  const sortBy = filters.sort;
+  const inStockOnly = filters.inStock === '1';
+  const minRating = Number(filters.minRating) || 0;
+  const currentPage = toPageNumber(filters.page);
+  const appliedMaxPrice = Number(filters.maxPrice) || MAX_PRICE;
 
-  // Products and Meta State
-  const [products, setProducts] = useState<any[]>([]);
-  const [totalProducts, setTotalProducts] = useState<number>(0);
-  const [totalPages, setTotalPages] = useState<number>(1);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const search = useDelayedInput(filters.q, (q) => setFilters({ q }));
+  const priceSlider = useDelayedInput(String(appliedMaxPrice), (maxPrice) => setFilters({ maxPrice, page: '1' }));
+  const searchQuery = search.draft;
+  const maxPrice = Number(priceSlider.draft);
 
-  // Status States
-  const [loading, setLoading] = useState<boolean>(true);
-  const [categoryLoading, setCategoryLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState<boolean>(false);
-
-  // Filter & UI State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [maxPrice, setMaxPrice] = useState(6000);
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [minRating, setMinRating] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating' | 'newest'>('featured');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   // Active identifier for API query
-  const targetSlug = useMemo(() => {
-    return (subcategorySlug || categorySlug || '').trim();
-  }, [subcategorySlug, categorySlug]);
+  const targetSlug = (subcategorySlug || categorySlug || '').trim();
 
   // Lock background scroll when mobile filter drawer is open
   useEffect(() => {
@@ -75,182 +82,58 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
     }
   }, [mobileFilterOpen]);
 
-  // 1. Fetch Category Information & Tree
-  useEffect(() => {
-    let isMounted = true;
-    setCategoryLoading(true);
-    setError(null);
-    setNotFound(false);
+  // 1. Category information & tree
+  const treeQuery = useCategories();
+  const categoryQuery = useCategory(targetSlug);
+  const categoryTree = treeQuery.data ?? NO_CATEGORIES;
 
-    async function loadCategoryDetails() {
-      try {
-        // Fetch Category Tree in parallel
-        const treePromise = categoryService.getCategoryTree().catch(() => ({ success: false, categories: [] }));
-        
-        // Attempt fetching target category
-        let catRes = await categoryService.getCategoryById(targetSlug).catch(async () => {
-          // If 404 and slug is e.g. "dogs" or "dog", try alternative slug
-          if (targetSlug.endsWith('s')) {
-            const singular = targetSlug.slice(0, -1);
-            return categoryService.getCategoryById(singular).catch(() => null);
-          } else {
-            const plural = `${targetSlug}s`;
-            return categoryService.getCategoryById(plural).catch(() => null);
-          }
-        });
+  const isTarget = (c: Category) =>
+    c.slug.toLowerCase() === categorySlug.toLowerCase() ||
+    c.slug.toLowerCase() === targetSlug.toLowerCase() ||
+    c.id === targetSlug;
+  // If the category itself was not found, the tree may still know it
+  const category: Category | null =
+    categoryQuery.data ??
+    categoryTree.find(isTarget) ??
+    categoryTree.flatMap((c) => c.children ?? []).find((c) => c.slug.toLowerCase() === targetSlug.toLowerCase() || c.id === targetSlug) ??
+    null;
+  const parentCategory = category
+    ? categoryTree.find((c) => c.id === category.parentId || c.children?.some((child) => child.id === category.id)) ?? null
+    : null;
+  const notFound = categoryQuery.isSuccess && !treeQuery.isPending && !category;
 
-        const treeRes = await treePromise;
+  // 2. Category products. An unknown subcategory shows the products of its main category
+  const productsSlug = categoryQuery.data === null && category ? category.slug : targetSlug;
+  const productsQuery = useCategoryProducts(productsSlug, {
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    sort: API_SORT[sortBy] ?? 'popularity',
+    ...(appliedMaxPrice < MAX_PRICE && { priceMax: appliedMaxPrice }),
+    ...(inStockOnly && { inStock: true }),
+  });
+  const loading = productsQuery.isPending;
+  const error = productsQuery.isError ? 'Unable to load products for this category.' : null;
+  const totalProducts = productsQuery.data?.meta?.total ?? 0;
+  const totalPages = productsQuery.data?.meta?.totalPages ?? 1;
 
-        if (!isMounted) return;
-
-        if (treeRes.success && Array.isArray(treeRes.categories)) {
-          setCategoryTree(treeRes.categories);
-        }
-
-        if (catRes && catRes.success && catRes.category) {
-          setCategory(catRes.category);
-          setNotFound(false);
-
-          // Find parent category if target is a subcategory
-          if (catRes.category.parentId && treeRes.success) {
-            const parent = treeRes.categories.find((c) => c.id === catRes!.category.parentId);
-            setParentCategory(parent || null);
-          } else {
-            setParentCategory(null);
-          }
-        } else {
-          // If no direct category match, check if categorySlug exists in tree
-          if (treeRes.success) {
-            let matched = treeRes.categories.find(
-              (c) => c.slug.toLowerCase() === categorySlug.toLowerCase() ||
-                     c.slug.toLowerCase() === targetSlug.toLowerCase() ||
-                     (c.slug === 'dog' && (categorySlug === 'dogs' || targetSlug === 'dogs')) ||
-                     (c.slug === 'cat' && (categorySlug === 'cats' || targetSlug === 'cats'))
-            );
-            if (!matched) {
-              for (const rootCat of treeRes.categories) {
-                const childMatch = (rootCat.children || []).find(
-                  (child) => child.slug.toLowerCase() === targetSlug.toLowerCase() || child.id === targetSlug
-                );
-                if (childMatch) {
-                  matched = childMatch;
-                  setParentCategory(rootCat);
-                  break;
-                }
-              }
-            }
-            if (matched) {
-              setCategory(matched);
-              setNotFound(false);
-            } else {
-              setNotFound(true);
-            }
-          } else {
-            setNotFound(true);
-          }
-        }
-      } catch (err: any) {
-        if (!isMounted) return;
-        console.error("Failed to load category details:", err);
-        setError("Unable to load category details.");
-      } finally {
-        if (isMounted) setCategoryLoading(false);
-      }
-    }
-
-    loadCategoryDetails();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [targetSlug, categorySlug]);
-
-  // 2. Fetch Category Products
-  const fetchProducts = useCallback(async () => {
-    if (notFound) return;
-    setLoading(true);
-    setError(null);
-
-    try {
-      let apiSort: any = 'popularity';
-      if (sortBy === 'price-low') apiSort = 'price_asc';
-      else if (sortBy === 'price-high') apiSort = 'price_desc';
-      else if (sortBy === 'rating') apiSort = 'rating';
-      else if (sortBy === 'newest') apiSort = 'newest';
-
-      const queryParams: CategoryProductsQuery = {
-        page: currentPage,
-        limit: ITEMS_PER_PAGE,
-        sort: apiSort,
-      };
-
-      if (maxPrice < 6000) {
-        queryParams.priceMax = maxPrice;
-      }
-      if (inStockOnly) {
-        queryParams.inStock = true;
-      }
-
-      const activeIdOrSlug = category?.slug || category?.id || targetSlug;
-      let rawProducts: any[] = [];
-      let totalCount = 0;
-      let totalPagesCount = 1;
-
-      let res = await categoryService.getCategoryProducts(activeIdOrSlug, queryParams).catch(async () => {
-        // Alternative fallback if plural/singular mismatch
-        if (activeIdOrSlug.endsWith('s')) {
-          return categoryService.getCategoryProducts(activeIdOrSlug.slice(0, -1), queryParams).catch(() => null);
-        } else {
-          return categoryService.getCategoryProducts(`${activeIdOrSlug}s`, queryParams).catch(() => null);
-        }
-      });
-
-      if (res && res.success && Array.isArray(res.products)) {
-        rawProducts = res.products;
-        totalCount = res.meta?.total ?? rawProducts.length;
-        totalPagesCount = res.meta?.totalPages ?? Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
-      } else {
-        rawProducts = [];
-        totalCount = 0;
-        totalPagesCount = 1;
-      }
-
-      await enrichProductsWithVariants(rawProducts);
-      let mapped = mapBackendProductListToCards(rawProducts);
-
-      // Client-side search and rating filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        mapped = mapped.filter((p) => p.name.toLowerCase().includes(q) || (p.brand && p.brand.toLowerCase().includes(q)));
-      }
-      if (minRating > 0) {
-        mapped = mapped.filter((p) => (p.rating || 0) >= minRating);
-      }
-
-      setProducts(mapped);
-      setTotalProducts(totalCount || mapped.length);
-      setTotalPages(totalPagesCount || Math.max(1, Math.ceil((totalCount || mapped.length) / ITEMS_PER_PAGE)));
-    } catch (err: any) {
-      console.error("Failed to load category products:", err);
-      setError("Unable to load products for this category.");
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [category, targetSlug, categorySlug, parentCategory, currentPage, sortBy, maxPrice, inStockOnly, searchQuery, minRating, notFound]);
-
-  useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
+  // Search and rating narrow down the products of the current page
+  const q = searchQuery.trim().toLowerCase();
+  const products = mapBackendProductListToCards(productsQuery.data?.products ?? []).filter(
+    (p) =>
+      (!q || p.name.toLowerCase().includes(q) || p.brand?.toLowerCase().includes(q)) &&
+      (p.rating || 0) >= minRating,
+  );
 
   // Handlers
+  const goToPage = (page: number) => {
+    setFilters({ page: String(page) }, { push: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const clearAllFilters = () => {
-    setSearchQuery('');
-    setMaxPrice(6000);
-    setInStockOnly(false);
-    setMinRating(0);
-    setSortBy('featured');
-    setCurrentPage(1);
+    search.reset(FILTER_DEFAULTS.q);
+    priceSlider.reset(FILTER_DEFAULTS.maxPrice);
+    setFilters(FILTER_DEFAULTS);
   };
 
   const handleSubcategoryClick = (subSlug: string) => {
@@ -265,7 +148,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
 
   const activeFilterCount =
     (searchQuery ? 1 : 0) +
-    (maxPrice < 6000 ? 1 : 0) +
+    (maxPrice < MAX_PRICE ? 1 : 0) +
     (inStockOnly ? 1 : 0) +
     (minRating > 0 ? 1 : 0) +
     (sortBy !== 'featured' ? 1 : 0);
@@ -289,7 +172,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
   const categoryDisplayName = category?.name || (categorySlug.charAt(0).toUpperCase() + categorySlug.slice(1));
 
   // 404 Not Found State
-  if (notFound && !categoryLoading) {
+  if (notFound) {
     return (
       <div className={styles.pageWrapper}>
         <div className={styles.topContainer}>
@@ -376,8 +259,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
               <select
                 value={sortBy}
                 onChange={(e) => {
-                  setSortBy(e.target.value as any);
-                  setCurrentPage(1);
+                  setFilters({ sort: e.target.value, page: '1' });
                 }}
                 className={styles.sidebarSortSelect}
               >
@@ -402,8 +284,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                 step={50}
                 value={maxPrice}
                 onChange={(e) => {
-                  setMaxPrice(Number(e.target.value));
-                  setCurrentPage(1);
+                  priceSlider.change(e.target.value);
                 }}
                 className={styles.rangeSlider}
               />
@@ -449,8 +330,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                     type="checkbox"
                     checked={inStockOnly}
                     onChange={(e) => {
-                      setInStockOnly(e.target.checked);
-                      setCurrentPage(1);
+                      setFilters({ inStock: e.target.checked ? '1' : '', page: '1' });
                     }}
                     className={styles.checkbox}
                   />
@@ -459,10 +339,9 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                 <label className={styles.checkLabel}>
                   <input
                     type="checkbox"
-                    checked={minRating === 4.5}
+                    checked={minRating === TOP_RATING}
                     onChange={(e) => {
-                      setMinRating(e.target.checked ? 4.5 : 0);
-                      setCurrentPage(1);
+                      setFilters({ minRating: e.target.checked ? String(TOP_RATING) : '0', page: '1' });
                     }}
                     className={styles.checkbox}
                   />
@@ -494,12 +373,15 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                 type="text"
                 placeholder="Search category products..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => search.change(e.target.value)}
                 className={styles.toolbarSearchInput}
               />
               {searchQuery && (
                 <button
-                  onClick={() => setSearchQuery('')}
+                  onClick={() => {
+                    search.reset('');
+                    setFilters({ q: '' });
+                  }}
                   className={styles.toolbarSearchClear}
                   aria-label="Clear search"
                 >
@@ -514,8 +396,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                 id="sortSelect"
                 value={sortBy}
                 onChange={(e) => {
-                  setSortBy(e.target.value as any);
-                  setCurrentPage(1);
+                  setFilters({ sort: e.target.value, page: '1' });
                 }}
                 className={styles.sortSelect}
               >
@@ -543,7 +424,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl mb-4 text-sm flex items-center justify-between">
               <span>{error}</span>
-              <button onClick={() => fetchProducts()} className="underline font-semibold ml-4">
+              <button onClick={() => productsQuery.refetch()} className="underline font-semibold ml-4">
                 Retry
               </button>
             </div>
@@ -587,10 +468,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
               {totalPages > 1 && (
                 <div className="flex items-center justify-center gap-2 mt-8 py-4">
                   <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.max(1, p - 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onClick={() => goToPage(currentPage - 1)}
                     disabled={currentPage <= 1}
                     className="flex items-center gap-1 px-4 py-2 rounded-xl border border-stone-300 text-stone-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-stone-100 font-medium text-sm transition"
                   >
@@ -600,10 +478,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
                       <button
                         key={pageNum}
-                        onClick={() => {
-                          setCurrentPage(pageNum);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
+                        onClick={() => goToPage(pageNum)}
                         className={`w-9 h-9 rounded-xl font-semibold text-sm transition ${
                           currentPage === pageNum
                             ? 'bg-[#F99205] text-white shadow-sm'
@@ -615,10 +490,7 @@ export function CategoryListing({ categorySlug, subcategorySlug }: CategoryListi
                     ))}
                   </div>
                   <button
-                    onClick={() => {
-                      setCurrentPage((p) => Math.min(totalPages, p + 1));
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
+                    onClick={() => goToPage(currentPage + 1)}
                     disabled={currentPage >= totalPages}
                     className="flex items-center gap-1 px-4 py-2 rounded-xl border border-stone-300 text-stone-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-stone-100 font-medium text-sm transition"
                   >

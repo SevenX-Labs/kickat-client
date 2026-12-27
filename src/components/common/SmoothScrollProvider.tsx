@@ -11,6 +11,7 @@ import {
   currentUrl,
   getScrollPosition,
   saveScrollPosition,
+  wasEntryShown,
 } from '@/lib/scrollHistory';
 
 export function SmoothScrollProvider({ children }: { children: ReactNode }) {
@@ -119,13 +120,19 @@ function SmoothScroll() {
     const lenis = lenisRef.current;
     const previous = shownRef.current;
     const url = currentUrl();
-    const isBackOrForward = poppedUrlRef.current === url;
+    const entryKey = currentEntryKey();
+    // The router can draw the page before `popstate` reaches the listener above, so the
+    // entry itself is checked too
+    const isBackOrForward =
+      poppedUrlRef.current === url ||
+      (previous !== null && previous.entryKey !== entryKey && wasEntryShown(entryKey));
     poppedUrlRef.current = null;
-    shownRef.current = { pathname, url, entryKey: currentEntryKey() };
+    shownRef.current = { pathname, url, entryKey };
+    saveScrollPosition(entryKey, isBackOrForward ? getScrollPosition(entryKey) : window.scrollY);
 
     if (isBackOrForward) {
       isRestoringRef.current = true;
-      const stopRestoring = restoreScroll(lenis, getScrollPosition(shownRef.current.entryKey), () => {
+      const stopRestoring = restoreScroll(lenis, getScrollPosition(entryKey), () => {
         isRestoringRef.current = false;
       });
       stopFollowingRef.current = stopRestoring;

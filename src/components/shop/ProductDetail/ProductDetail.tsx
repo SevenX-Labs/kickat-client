@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useCallback, useEffectEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ChevronRight } from "lucide-react";
@@ -10,12 +10,9 @@ import { ProductTabs } from "./ProductTabs";
 import { ProductFAQ } from "./ProductFAQ";
 import { ProductReviews } from "./ProductReviews";
 import { RelatedProducts } from "./RelatedProducts";
-import { ProductDetailSkeleton } from "./ProductDetailSkeleton";
 import { userService } from "@/services/userService";
 import { recommendationService } from "@/services/recommendationService";
-import { productService } from "@/services/productService";
-import { transformBackendProduct } from "@/types/product";
-import { useAuth } from "@/context/AuthContext";
+import { useProduct, type ProductDetails } from "@/hooks/queries";
 import { canGoBackInSite } from "@/lib/scrollHistory";
 import styles from "./ProductDetail.module.css";
 
@@ -79,103 +76,55 @@ export interface Product {
 }
 
 interface ProductDetailProps {
+  /** As a guest sees it */
   product: Product;
-  isLoading?: boolean;
+  /** When `product` was loaded, in milliseconds */
+  fetchedAt?: number;
+  /** Shown from list data while the real page loads */
+  isPreview?: boolean;
   initialVariantId?: string;
 }
 
-export function ProductDetail({ product: initialProduct, isLoading, initialVariantId }: ProductDetailProps) {
-  const router = useRouter();
-  const { user } = useAuth();
-  const [product, setProduct] = useState<Product>(initialProduct);
-  const searchParams = useSearchParams();
-  const urlVariant = searchParams ? searchParams.get('variant') : null;
-  const targetVariantId = urlVariant || initialVariantId;
-
-  useEffect(() => {
-    setProduct(initialProduct);
-  }, [initialProduct]);
-
-  useEffect(() => {
-    if (!user?.isVip || !initialProduct?.id) return;
-    let active = true;
-    productService
-      .getProductById(initialProduct.id)
-      .then((res) => {
-        if (active && res?.success && res.product) {
-          setProduct(transformBackendProduct(res.product) as unknown as Product);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [user?.isVip, initialProduct?.id]);
-
-  const findTargetVariant = (vars: ProductVariant[], targetId?: string | null) => {
-    if (!vars || vars.length === 0) return null;
-    if (targetId) {
-      const match = vars.find(
+function findVariant(variants: ProductVariant[], targetId?: string | null): ProductVariant | null {
+  const match = targetId
+    ? variants.find(
         (v) => v.id === targetId || v.sku === targetId || v.name?.toLowerCase() === targetId.toLowerCase()
-      );
-      if (match) return match;
-    }
-    return vars.find((v) => v.isDefault) || vars[0];
-  };
+      )
+    : undefined;
+  return match || variants.find((v) => v.isDefault) || variants[0] || null;
+}
 
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(() =>
-    product.variants && product.variants.length > 0
-      ? findTargetVariant(product.variants, targetVariantId)
-      : null
+export function ProductDetail({ product: guestProduct, fetchedAt = 0, isPreview = false, initialVariantId }: ProductDetailProps) {
+  const router = useRouter();
+  const product = useProduct(guestProduct as ProductDetails, fetchedAt, !isPreview) as unknown as Product;
+  const searchParams = useSearchParams();
+  const selectedVariant = findVariant(
+    product.variants ?? [],
+    searchParams.get('variant') || initialVariantId
   );
 
-  useEffect(() => {
-    if (product.variants && product.variants.length > 0) {
-      const vars = product.variants;
-      const targetId = urlVariant || initialVariantId;
-      if (targetId) {
-        const match = vars.find(
-          (v) => v.id === targetId || v.sku === targetId || v.name?.toLowerCase() === targetId.toLowerCase()
-        );
-        if (match) {
-          setSelectedVariant(match);
-          return;
-        }
-      }
-      setSelectedVariant((prev) => {
-        if (prev && vars.some((v) => v.id === prev.id)) {
-          return prev;
-        }
-        return vars.find((v) => v.isDefault) || vars[0];
-      });
-    } else {
-      setSelectedVariant(null);
-    }
-  }, [product.id, product.variants, urlVariant, initialVariantId]);
-
   const handleSelectVariant = useCallback((variant: ProductVariant) => {
-    setSelectedVariant(variant);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('variant', variant.id);
-      window.history.replaceState({}, '', url.toString());
-    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('variant', variant.id);
+    window.history.replaceState(null, '', url.toString());
   }, []);
 
   // Track product view in background
+  const trackView = useEffectEvent(() => {
+    recommendationService.recordView(product.id);
+    userService.trackProductView(product.id, {
+      name: product.name,
+      price: product.price,
+      discountPrice: product.discountPrice ?? undefined,
+      rating: product.rating,
+      imageUrl: product.image || (product.images && product.images[0]),
+      stock: product.stock,
+    });
+  });
+
   useEffect(() => {
-    if (product?.id) {
-      recommendationService.recordView(product.id);
-      userService.trackProductView(product.id, {
-        name: product.name,
-        price: product.price,
-        discountPrice: product.discountPrice ?? undefined,
-        rating: product.rating,
-        imageUrl: product.image || (product.images && product.images[0]),
-        stock: product.stock,
-      });
-    }
-  }, [product]);
+    if (product.id && !isPreview) trackView();
+  }, [product.id, isPreview]);
 
   const handleBackNavigation = () => {
     if (canGoBackInSite()) {
@@ -186,10 +135,6 @@ export function ProductDetail({ product: initialProduct, isLoading, initialVaria
       router.push('/category');
     }
   };
-
-  if (isLoading) {
-    return <ProductDetailSkeleton />;
-  }
 
   // Determine active images gallery
   const activeImages = (selectedVariant && selectedVariant.images && selectedVariant.images.length > 0)
@@ -233,6 +178,7 @@ export function ProductDetail({ product: initialProduct, isLoading, initialVaria
               product={product}
               selectedVariant={selectedVariant}
               onSelectVariant={handleSelectVariant}
+              isPreview={isPreview}
             />
           </div>
         </div>

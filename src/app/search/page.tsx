@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from 'react';
+import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import {
   Search,
   ArrowLeft,
@@ -20,161 +20,63 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { searchService } from '@/services/searchService';
-import { recommendationService } from '@/services/recommendationService';
-import { SearchProductItem, SearchSort } from '@/types/search';
-import { useAuth } from '@/context/AuthContext';
+import { useProductSearch, useRecentSearches, useTrendingSearches } from '@/hooks/queries';
+import { toPageNumber, useUrlFilters } from '@/hooks/useUrlFilters';
+import { SearchSort } from '@/types/search';
 import ProductCard from '@/components/common/ProductCard/ProductCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { mapBackendProductListToCards } from '@/types/product';
 import styles from './Search.module.css';
 
+const FILTER_DEFAULTS = { q: '', sort: 'relevance', page: '1' };
+
 function SearchPageContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get('q') || '';
-  const initialCategory = searchParams.get('categoryId') || '';
+  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, searchParams);
+  const activeQuery = filters.q.trim();
+  const sortBy = filters.sort as SearchSort;
+  const currentPage = toPageNumber(filters.page);
 
-  const { isAuthenticated } = useAuth();
+  // What is typed becomes a search on submit; Back and new searches update the box
+  const [query, setQuery] = useState(filters.q);
+  const [seenQuery, setSeenQuery] = useState(filters.q);
+  if (filters.q !== seenQuery) {
+    setSeenQuery(filters.q);
+    setQuery(filters.q);
+  }
 
-  // Search Input State
-  const [query, setQuery] = useState(initialQuery);
-  const [activeQuery, setActiveQuery] = useState(initialQuery);
-
-  // Suggestions & Context
-  const [trendingSearches, setTrendingSearches] = useState<string[]>([]);
-  const [recentSearches, setRecentSearches] = useState<Array<{ id: string; query: string }>>([]);
+  const { data: trendingSearches = [] } = useTrendingSearches();
+  const { data: recentSearches = [], refetch: refetchRecent } = useRecentSearches();
   const [isDeletingRecent, setIsDeletingRecent] = useState<string | null>(null);
 
-  // Results State
-  const [products, setProducts] = useState<SearchProductItem[]>([]);
-  const [totalResults, setTotalResults] = useState<number>(0);
-  const [totalPages, setTotalPages] = useState<number>(1);
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [sortBy, setSortBy] = useState<SearchSort>('relevance');
+  const results = useProductSearch({
+    q: activeQuery,
+    page: currentPage,
+    limit: 12,
+    sort: sortBy,
+    categoryId: searchParams.get('categoryId') || undefined,
+  });
+  const products = results.data?.products ?? [];
+  const totalResults = results.data?.pagination?.total ?? 0;
+  const totalPages = results.data?.pagination?.totalPages ?? 1;
+  const isLoading = results.isPending;
+  const error = results.isError ? results.error.message || 'Search failed. Please try again.' : null;
 
-  // Filters State
-  const [availableFilters, setAvailableFilters] = useState<{
-    brands: string[];
-    priceRange: { min: number; max: number };
-    petSpecies: string[];
-    dietaryPreferences: string[];
-  } | null>(null);
+  const search = (term: string) => setFilters({ q: term, page: '1' }, { push: true });
 
-  const [selectedBrand, setSelectedBrand] = useState<string>('');
-  const [selectedSpecies, setSelectedSpecies] = useState<string>('');
-  const [selectedDiet, setSelectedDiet] = useState<string>('');
-  const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-
-  // Status
-  const [isLoading, setIsLoading] = useState(false);
-  const [isInitialLoad, setIsInitialLoad] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // Load Trending & Recent Searches on Mount
-  useEffect(() => {
-    let isMounted = true;
-    async function loadSearchContext() {
-      try {
-        const trendRes = await searchService.getTrendingSearches().catch(() => null);
-        if (isMounted && trendRes && trendRes.trendingSearches) {
-          setTrendingSearches(trendRes.trendingSearches);
-        }
-
-        if (isAuthenticated) {
-          const recentRes = await searchService.getRecentSearches().catch(() => null);
-          if (isMounted && recentRes && recentRes.recentSearches) {
-            setRecentSearches(recentRes.recentSearches);
-          }
-        }
-      } finally {
-        if (isMounted) setIsInitialLoad(false);
-      }
-    }
-    loadSearchContext();
-    return () => { isMounted = false; };
-  }, [isAuthenticated]);
-
-  // Load Dynamic Filters
-  useEffect(() => {
-    async function fetchFilters() {
-      try {
-        const res = await searchService.getFilters(initialCategory || undefined);
-        if (res.success && res.filters) {
-          setAvailableFilters(res.filters);
-        }
-      } catch (err) {
-        console.warn('Failed to load search filter facets:', err);
-      }
-    }
-    fetchFilters();
-  }, [initialCategory]);
-
-  // Execute Search
-  const performSearch = useCallback(
-    async (searchTerm: string, page: number = 1, sort: SearchSort = sortBy) => {
-      if (!searchTerm.trim()) {
-        setActiveQuery('');
-        setProducts([]);
-        setTotalResults(0);
-        return;
-      }
-
-      setIsLoading(true);
-      setError(null);
-      setActiveQuery(searchTerm);
-
-      try {
-        const res = await searchService.search({
-          q: searchTerm.trim(),
-          page,
-          limit: 12,
-          sort,
-          categoryId: initialCategory || undefined,
-          brand: selectedBrand || undefined,
-          petSpecies: selectedSpecies || undefined,
-          diet: selectedDiet || undefined,
-        });
-
-        if (res.success) {
-          setProducts(res.products || []);
-          setTotalResults(res.pagination?.total || 0);
-          setTotalPages(res.pagination?.totalPages || 1);
-          setCurrentPage(res.pagination?.page || 1);
-        } else {
-          setProducts([]);
-          setTotalResults(0);
-        }
-      } catch (err: any) {
-        console.error('Search request failed:', err);
-        setError(err?.message || 'Search failed. Please try again.');
-        setProducts([]);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [initialCategory, selectedBrand, selectedSpecies, selectedDiet, sortBy]
-  );
-
-  // Sync with URL query parameter
-  useEffect(() => {
-    if (initialQuery) {
-      setQuery(initialQuery);
-      performSearch(initialQuery, 1, sortBy);
-    }
-  }, [initialQuery, performSearch, sortBy]);
+  const clearSearch = () => {
+    setQuery('');
+    setFilters({ q: '', page: '1' });
+  };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (query.trim()) {
-      router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-      performSearch(query.trim(), 1, sortBy);
-    }
+    if (query.trim() && query.trim() !== activeQuery) search(query.trim());
   };
 
   const handleSelectKeyword = (keyword: string) => {
     setQuery(keyword);
-    router.push(`/search?q=${encodeURIComponent(keyword)}`);
-    performSearch(keyword, 1, sortBy);
+    search(keyword);
   };
 
   const handleDeleteRecent = async (e: React.MouseEvent, id: string) => {
@@ -182,7 +84,7 @@ function SearchPageContent() {
     setIsDeletingRecent(id);
     try {
       await searchService.deleteRecentSearch(id);
-      setRecentSearches((prev) => prev.filter((item) => item.id !== id));
+      await refetchRecent();
     } catch (err) {
       console.warn('Could not delete recent query:', err);
     } finally {
@@ -190,28 +92,12 @@ function SearchPageContent() {
     }
   };
 
-  const handleSortChange = (newSort: SearchSort) => {
-    setSortBy(newSort);
-    if (activeQuery) {
-      performSearch(activeQuery, 1, newSort);
-    }
-  };
+  const handleSortChange = (sort: SearchSort) => setFilters({ sort, page: '1' });
 
   const handlePageChange = (newPage: number) => {
     if (newPage >= 1 && newPage <= totalPages) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      performSearch(activeQuery, newPage, sortBy);
-    }
-  };
-
-  const hasActiveFilters = Boolean(selectedBrand || selectedSpecies || selectedDiet);
-
-  const handleResetFilters = () => {
-    setSelectedBrand('');
-    setSelectedSpecies('');
-    setSelectedDiet('');
-    if (activeQuery) {
-      performSearch(activeQuery, 1, sortBy);
+      setFilters({ page: String(newPage) }, { push: true });
     }
   };
 
@@ -230,11 +116,8 @@ function SearchPageContent() {
             placeholder="Search for pet food, toys, bowls, vitamins..."
             value={query}
             onChange={(e) => {
-              setQuery(e.target.value);
-              if (!e.target.value) {
-                setActiveQuery('');
-                setProducts([]);
-              }
+              if (e.target.value) setQuery(e.target.value);
+              else clearSearch();
             }}
             autoFocus
           />
@@ -242,11 +125,7 @@ function SearchPageContent() {
             <button
               type="button"
               className={styles.clearBtn}
-              onClick={() => {
-                setQuery('');
-                setActiveQuery('');
-                setProducts([]);
-              }}
+              onClick={clearSearch}
               aria-label="Clear search"
             >
               <X size={16} />
@@ -356,7 +235,7 @@ function SearchPageContent() {
                 <button
                   type="button"
                   className={styles.retryBtn}
-                  onClick={() => performSearch(activeQuery, currentPage, sortBy)}
+                  onClick={() => results.refetch()}
                 >
                   Retry
                 </button>

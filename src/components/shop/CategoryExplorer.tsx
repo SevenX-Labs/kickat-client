@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Suspense, useMemo } from 'react';
 import Image from 'next/image';
 import SafeImage from '@/components/ui/SafeImage';
 import Link from 'next/link';
 import ProductCard from '../common/ProductCard/ProductCard';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Star,
   LayoutGrid,
@@ -19,10 +19,10 @@ import {
   Sparkles,
   Loader2,
 } from 'lucide-react';
-import { categoryService } from '@/services/categoryService';
+import { useCategories, useCategoryProducts, useProducts } from '@/hooks/queries';
+import { NO_PARAMS, toPageNumber, useUrlFilters } from '@/hooks/useUrlFilters';
 import { Category } from '@/types/category';
-import { productService } from '@/services/productService';
-import { mapBackendProductListToCards } from '@/types/product';
+import { mapBackendProductListToCards, type ProductCardData } from '@/types/product';
 import { Skeleton } from '@/components/ui/Skeleton';
 import styles from './CategoryExplorer.module.css';
 
@@ -35,62 +35,69 @@ const COLOR_SWATCHES = [
 ];
 
 const ITEMS_PER_PAGE = 8;
+const NO_CATEGORIES: Category[] = [];
+
+const PET_SPECIES: Record<string, string | undefined> = {
+  dog: 'dog',
+  dogs: 'dog',
+  cat: 'cat',
+  cats: 'cat',
+  fish: 'fish',
+  bird: 'bird',
+  birds: 'bird',
+};
+
 
 interface CategoryExplorerProps {
   initialMainCat?: string;
   initialSubCat?: string;
 }
 
-export function CategoryExplorer({
+/** The sort names used in the URL and the drop-downs, as the API calls them */
+const API_SORT: Record<string, string> = {
+  'price-low': 'price_asc',
+  'price-high': 'price_desc',
+  rating: 'rating',
+  newest: 'newest',
+};
+
+const FILTER_DEFAULTS = { sort: 'featured', view: 'grid', size: '', color: '', page: '1' };
+
+/** Reads the filters from the URL. The fallback keeps the page's text in the static HTML. */
+export function CategoryExplorer(props: CategoryExplorerProps) {
+  return (
+    <Suspense fallback={<Explorer {...props} params={NO_PARAMS} />}>
+      <ExplorerWithFilters {...props} />
+    </Suspense>
+  );
+}
+
+function ExplorerWithFilters(props: CategoryExplorerProps) {
+  return <Explorer {...props} params={useSearchParams()} />;
+}
+
+function Explorer({
   initialMainCat = 'dog',
   initialSubCat = 'all',
-}: CategoryExplorerProps) {
+  params,
+}: CategoryExplorerProps & { params: typeof NO_PARAMS }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { filters, setFilters } = useUrlFilters(FILTER_DEFAULTS, params);
 
-  // Categories from Backend Tree
-  const [categoriesTree, setCategoriesTree] = useState<Category[]>([]);
-  const [categoriesLoading, setCategoriesLoading] = useState<boolean>(true);
-  const [selectedMainCat, setSelectedMainCat] = useState<string>(initialMainCat);
-  const [selectedSubCat, setSelectedSubCat] = useState<string>(initialSubCat);
-  const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<string>('featured');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [currentPage, setCurrentPage] = useState(1);
+  // The rail switches category by changing the URL only, so the URL decides what is shown
+  const slugInUrl = pathname.match(/^\/categor(?:y|ies)\/([^/]+)/)?.[1];
+  const selectedMainCat = slugInUrl ? decodeURIComponent(slugInUrl) : initialMainCat;
+  const selectedSubCat = initialSubCat;
+  const selectedSize = filters.size || null;
+  const selectedColor = filters.color || null;
+  const sortBy = filters.sort;
+  const viewMode = filters.view === 'list' ? 'list' : 'grid';
+  const currentPage = toPageNumber(filters.page);
 
-  // Products from Backend
-  const [products, setProducts] = useState<any[]>([]);
-  const [totalCount, setTotalCount] = useState<number>(0);
-  const [totalPages, setTotalPages] = useState<number>(1);
-  const [loading, setLoading] = useState<boolean>(true);
-
-  // 1. Fetch Categories Tree from Backend API
-  useEffect(() => {
-    let isMounted = true;
-    setCategoriesLoading(true);
-    categoryService.getCategoryTree()
-      .then((res) => {
-        if (isMounted && res.success && Array.isArray(res.categories)) {
-          setCategoriesTree(res.categories);
-        }
-      })
-      .catch((err) => {
-        console.error("Failed to load category tree:", err);
-      })
-      .finally(() => {
-        if (isMounted) setCategoriesLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Sync state if props change
-  useEffect(() => {
-    if (initialMainCat) setSelectedMainCat(initialMainCat);
-    if (initialSubCat) setSelectedSubCat(initialSubCat);
-  }, [initialMainCat, initialSubCat]);
+  const treeQuery = useCategories();
+  const categoriesTree = treeQuery.data ?? NO_CATEGORIES;
+  const categoriesLoading = treeQuery.isPending;
 
   // Active Main Category Object
   const activeMainCatObj = useMemo(() => {
@@ -150,116 +157,55 @@ export function CategoryExplorer({
     ) || null;
   }, [activeMainCatObj, selectedSubCat]);
 
-  // Fetch real products from backend API
-  const fetchCatalogProducts = useCallback(async () => {
-    setLoading(true);
-    try {
-      let apiSort: any = 'popularity';
-      if (sortBy === 'price-low') apiSort = 'price_asc';
-      else if (sortBy === 'price-high') apiSort = 'price_desc';
-      else if (sortBy === 'rating') apiSort = 'rating';
-      else if (sortBy === 'newest') apiSort = 'newest';
+  const hasSubcategories = Boolean(activeMainCatObj.children && activeMainCatObj.children.length > 0);
 
-      let targetCat = selectedSubCat !== 'all' ? selectedSubCat : selectedMainCat;
-      let res;
+  // Products are listed only once there are no subcategories left to choose from
+  const showsProducts = !categoriesLoading && (selectedSubCat !== 'all' || !hasSubcategories);
+  const targetCat = selectedSubCat !== 'all' ? selectedSubCat : selectedMainCat;
+  const query = {
+    page: currentPage,
+    limit: ITEMS_PER_PAGE,
+    sort: API_SORT[sortBy] ?? 'popularity',
+  };
+  const inCategoryQuery = useCategoryProducts(targetCat, query, showsProducts && targetCat !== 'all');
+  // Without a matching category, fall back to every product for that kind of pet
+  const needsFallback =
+    showsProducts &&
+    selectedSubCat === 'all' &&
+    (targetCat === 'all' || inCategoryQuery.isError || inCategoryQuery.data === null);
+  const fallbackQuery = useProducts(
+    { ...query, petSpecies: PET_SPECIES[selectedMainCat.toLowerCase()] },
+    needsFallback,
+  );
+  const productsQuery = needsFallback ? fallbackQuery : inCategoryQuery;
+  const loading = productsQuery.isPending;
 
-      if (targetCat && targetCat !== 'all') {
-        res = await categoryService.getCategoryProducts(targetCat, {
-          page: currentPage,
-          limit: ITEMS_PER_PAGE,
-          sort: apiSort,
-        }).catch(() => null);
-      }
+  const cards: Array<ProductCardData & { sizes?: string[]; color?: string }> =
+    mapBackendProductListToCards(productsQuery.data?.products ?? []);
+  const products = cards.filter(
+    (p) =>
+      (!selectedSize || p.sizes?.includes(selectedSize)) &&
+      (!selectedColor || p.color === selectedColor),
+  );
+  const totalCount = productsQuery.data?.meta?.total || products.length;
+  const totalPages = productsQuery.data?.meta?.totalPages || 1;
 
-      if (!res || !res.success) {
-        // Only fallback to petSpecies if NO specific subcategory is selected (all category view)
-        if (selectedSubCat === 'all') {
-          let speciesParam: string | undefined = undefined;
-          const normMain = selectedMainCat.toLowerCase();
-          if (normMain === 'dogs' || normMain === 'dog') speciesParam = 'dog';
-          else if (normMain === 'cats' || normMain === 'cat') speciesParam = 'cat';
-          else if (normMain === 'fish') speciesParam = 'fish';
-          else if (normMain === 'birds' || normMain === 'bird') speciesParam = 'bird';
-
-          res = await productService.getProducts({
-            page: currentPage,
-            limit: ITEMS_PER_PAGE,
-            sort: apiSort,
-            petSpecies: speciesParam,
-          }).catch(() => null);
-        }
-      }
-
-      if (res && res.success && Array.isArray(res.products)) {
-        let mapped = mapBackendProductListToCards(res.products);
-
-        if (selectedSize) {
-          mapped = mapped.filter((p: any) => p.sizes && p.sizes.includes(selectedSize));
-        }
-        if (selectedColor) {
-          mapped = mapped.filter((p: any) => p.color === selectedColor);
-        }
-
-        setProducts(mapped);
-        setTotalCount(res.meta?.total || mapped.length);
-        setTotalPages(res.meta?.totalPages || Math.ceil((res.meta?.total || mapped.length) / ITEMS_PER_PAGE) || 1);
-      } else {
-        setProducts([]);
-        setTotalCount(0);
-        setTotalPages(1);
-      }
-    } catch (err) {
-      console.error('Failed to load catalog products:', err);
-      setProducts([]);
-      setTotalCount(0);
-      setTotalPages(1);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedMainCat, selectedSubCat, sortBy, currentPage, selectedSize, selectedColor]);
-
-  useEffect(() => {
-    fetchCatalogProducts();
-  }, [fetchCatalogProducts]);
+  const goToPage = (page: number) => setFilters({ page: String(page) }, { push: true });
 
   // Handlers with URL synchronization
-  const handleMainCategoryClick = (catSlug: string) => {
-    setSelectedMainCat(catSlug);
-    setSelectedSubCat('all');
-    setSelectedSize(null);
-    setSelectedColor(null);
-    setCurrentPage(1);
-
-    if (typeof window !== 'undefined') {
-      const basePath = window.location.pathname.startsWith('/category') && !window.location.pathname.startsWith('/categories') ? '/category' : '/categories';
-      window.history.pushState(null, '', `${basePath}/${catSlug}`);
-    }
+  const openMainCategory = (catSlug: string) => {
+    const basePath = pathname.startsWith('/categories') ? '/categories' : '/category';
+    window.history.pushState(null, '', `${basePath}/${catSlug}`);
   };
+  const handleMainCategoryClick = openMainCategory;
+  const handleBackToSubCategories = () => openMainCategory(selectedMainCat);
 
   const handleSubCategoryClick = (subSlug: string) => {
     const mainSlug = activeMainCatObj.slug || selectedMainCat;
     router.push(`/category/${mainSlug}/${subSlug}`);
   };
 
-  const handleBackToSubCategories = () => {
-    setSelectedSubCat('all');
-    setCurrentPage(1);
-
-    if (typeof window !== 'undefined') {
-      const basePath = window.location.pathname.startsWith('/category') && !window.location.pathname.startsWith('/categories') ? '/category' : '/categories';
-      window.history.pushState(null, '', `${basePath}/${selectedMainCat}`);
-    }
-  };
-
-  const resetFilters = () => {
-    setSelectedSize(null);
-    setSelectedColor(null);
-    setSelectedSubCat('all');
-    setSortBy('featured');
-    setCurrentPage(1);
-  };
-
-  const hasSubcategories = (activeMainCatObj.children && activeMainCatObj.children.length > 0);
+  const resetFilters = () => setFilters(FILTER_DEFAULTS);
 
   return (
     <div className={styles.pageWrapper}>
@@ -361,7 +307,7 @@ export function CategoryExplorer({
                     {AVAILABLE_SIZES.map((size) => (
                       <button
                         key={size}
-                        onClick={() => setSelectedSize(selectedSize === size ? null : size)}
+                        onClick={() => setFilters({ size: selectedSize === size ? '' : size })}
                         className={`${styles.sizeBtn} ${selectedSize === size ? styles.sizeBtnActive : ''}`}
                       >
                         {size}
@@ -377,7 +323,7 @@ export function CategoryExplorer({
                     {COLOR_SWATCHES.map((col) => (
                       <button
                         key={col.name}
-                        onClick={() => setSelectedColor(selectedColor === col.name ? null : col.name)}
+                        onClick={() => setFilters({ color: selectedColor === col.name ? '' : col.name })}
                         className={`${styles.colorSwatch} ${selectedColor === col.name ? styles.colorSwatchActive : ''}`}
                         style={{ backgroundColor: col.hex }}
                         title={col.name}
@@ -484,14 +430,14 @@ export function CategoryExplorer({
                   <div className={styles.toolbarLeft}>
                     <div className={styles.toolbarViews}>
                       <button
-                        onClick={() => setViewMode('grid')}
+                        onClick={() => setFilters({ view: 'grid' })}
                         className={`${styles.viewBtn} ${viewMode === 'grid' ? styles.viewBtnActive : ''}`}
                         title="Grid View"
                       >
                         <LayoutGrid size={16} />
                       </button>
                       <button
-                        onClick={() => setViewMode('list')}
+                        onClick={() => setFilters({ view: 'list' })}
                         className={`${styles.viewBtn} ${viewMode === 'list' ? styles.viewBtnActive : ''}`}
                         title="List View"
                       >
@@ -509,8 +455,7 @@ export function CategoryExplorer({
                     <select
                       value={sortBy}
                       onChange={(e) => {
-                        setSortBy(e.target.value);
-                        setCurrentPage(1);
+                        setFilters({ sort: e.target.value, page: '1' });
                       }}
                       className={styles.sortSelect}
                     >
@@ -563,7 +508,7 @@ export function CategoryExplorer({
                   <div className={styles.pagination}>
                     <button
                       disabled={currentPage === 1}
-                      onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                      onClick={() => goToPage(currentPage - 1)}
                       className={styles.pageArrow}
                     >
                       «
@@ -573,7 +518,7 @@ export function CategoryExplorer({
                       return (
                         <button
                           key={pageNum}
-                          onClick={() => setCurrentPage(pageNum)}
+                          onClick={() => goToPage(pageNum)}
                           className={`${styles.pageNum} ${currentPage === pageNum ? styles.pageActive : ''}`}
                         >
                           {pageNum}
@@ -582,7 +527,7 @@ export function CategoryExplorer({
                     })}
                     <button
                       disabled={currentPage === totalPages}
-                      onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                      onClick={() => goToPage(currentPage + 1)}
                       className={styles.pageArrow}
                     >
                       »
