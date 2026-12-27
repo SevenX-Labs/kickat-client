@@ -154,10 +154,10 @@ export function useListedProduct(idOrSlug: string): ProductDetails | undefined {
 }
 
 /**
- * Full details of a product. The server renders the page as a guest at `fetchedAt`, which is
+ * Full details of a product. The page comes with the guest's version, which is
  * also right for normal customers; a VIP's own copy is loaded to get the VIP prices.
  */
-export function useProduct(guestProduct: ProductDetails, fetchedAt: number, enabled = true): ProductDetails {
+export function useProduct(guestProduct: ProductDetails, enabled = true): ProductDetails {
   const client = useQueryClient();
   const { customerKey } = useAuth();
   const isVip = customerKey?.startsWith('vip:') ?? false;
@@ -173,7 +173,7 @@ export function useProduct(guestProduct: ProductDetails, fetchedAt: number, enab
     ...(customerKey === GUEST_KEY && { staleTime: PAGE_DATA_FRESH_MS }),
     ...(isVip
       ? { placeholderData: () => findListedProduct(client, customerKey, id) ?? guestProduct }
-      : { initialData: guestProduct, initialDataUpdatedAt: fetchedAt }),
+      : { initialData: guestProduct }),
   });
 
   return data ?? guestProduct;

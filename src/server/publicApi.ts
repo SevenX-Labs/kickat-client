@@ -137,12 +137,11 @@ export async function loadProductRow(row: keyof typeof PRODUCT_ROWS, limit: numb
   return res.products.map(toCardProduct);
 }
 
-/** `loadedAt` tells the browser how old the product on a ready-made page is. */
-export const loadProduct = cache(async (idOrSlug: string) => {
+export const loadProduct = cache(async (idOrSlug: string): Promise<BackendProduct | null> => {
   const res = await load<{ product: BackendProduct }>(`/products/${encodeURIComponent(idOrSlug)}`, [
     `product:${idOrSlug}`,
   ]);
-  return res && { product: res.product, loadedAt: Date.now() };
+  return res?.product ?? null;
 });
 
 /** Empty if the API is older than this website and does not have the catalogue yet. */

@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { HydrationBoundary } from '@tanstack/react-query';
+import { PageData } from '@/components/common/PageData';
 import { CategoryExplorer } from '@/components/shop/CategoryExplorer';
 import { explorerData, mainCategoryParams } from '@/server/pageData';
 import { loadCategory } from '@/server/publicApi';
@@ -36,8 +36,8 @@ export default async function CategoryPage({ params }: PageProps) {
   const { categorySlug } = await params;
 
   return (
-    <HydrationBoundary state={await explorerData(categorySlug)}>
+    <PageData entries={await explorerData(categorySlug)}>
       <CategoryExplorer initialMainCat={categorySlug} />
-    </HydrationBoundary>
+    </PageData>
   );
 }

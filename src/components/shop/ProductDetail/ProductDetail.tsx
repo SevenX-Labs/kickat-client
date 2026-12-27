@@ -79,8 +79,6 @@ export interface Product {
 interface ProductDetailProps {
   /** As a guest sees it */
   product: Product;
-  /** When `product` was loaded, in milliseconds */
-  fetchedAt?: number;
   /** Shown from list data while the real page loads */
   isPreview?: boolean;
 }
@@ -109,12 +107,11 @@ function DetailWithVariant(props: ProductDetailProps) {
 
 function Detail({
   product: guestProduct,
-  fetchedAt = 0,
   isPreview = false,
   params,
 }: ProductDetailProps & { params: typeof NO_PARAMS }) {
   const router = useRouter();
-  const product = useProduct(guestProduct as ProductDetails, fetchedAt, !isPreview) as unknown as Product;
+  const product = useProduct(guestProduct as ProductDetails, !isPreview) as unknown as Product;
   const selectedVariant = findVariant(product.variants ?? [], params.get('variant'));
 
   const handleSelectVariant = useCallback((variant: ProductVariant) => {

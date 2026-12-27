@@ -15,9 +15,8 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps) {
   const { id } = await params;
-  const loaded = await loadProduct(id);
-  if (loaded) {
-    const { product } = loaded;
+  const product = await loadProduct(id);
+  if (product) {
     return {
       title: `${product.name} | KickAt`,
       description: product.description?.slice(0, 160) || 'Premium pet products for your best friend.',
@@ -31,10 +30,10 @@ export async function generateMetadata({ params }: PageProps) {
 
 export default async function ProductPage({ params }: PageProps) {
   const { id } = await params;
-  const loaded = await loadProduct(id);
-  if (!loaded) notFound();
+  const product = await loadProduct(id);
+  if (!product) notFound();
 
   // The guard also takes out the empty vipPrice fields that the transformation adds
-  const guestProduct = guardVipPrices(GUEST_KEY, transformBackendProduct(loaded.product)) as unknown as Product;
-  return <ProductDetail product={guestProduct} fetchedAt={loaded.loadedAt} />;
+  const guestProduct = guardVipPrices(GUEST_KEY, transformBackendProduct(product)) as unknown as Product;
+  return <ProductDetail product={guestProduct} />;
 }

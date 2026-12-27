@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { HydrationBoundary } from '@tanstack/react-query';
+import { PageData } from '@/components/common/PageData';
 import { CategoryExplorer } from '@/components/shop/CategoryExplorer';
 import { explorerData } from '@/server/pageData';
 
@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default async function CategoryPage() {
   return (
-    <HydrationBoundary state={await explorerData()}>
+    <PageData entries={await explorerData()}>
       <CategoryExplorer />
-    </HydrationBoundary>
+    </PageData>
   );
 }

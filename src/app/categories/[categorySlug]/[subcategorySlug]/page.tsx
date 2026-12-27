@@ -1,5 +1,5 @@
 import { Metadata } from 'next';
-import { HydrationBoundary } from '@tanstack/react-query';
+import { PageData } from '@/components/common/PageData';
 import { notFound } from 'next/navigation';
 import { CategoryListing } from '@/components/category/CategoryListing';
 import { subcategoryData } from '@/server/pageData';
@@ -42,8 +42,8 @@ export default async function SubCategoryExplorerPage({ params }: PageProps) {
   if (!data) notFound();
 
   return (
-    <HydrationBoundary state={data}>
+    <PageData entries={data}>
       <CategoryListing categorySlug={categorySlug} subcategorySlug={subcategorySlug} />
-    </HydrationBoundary>
+    </PageData>
   );
 }

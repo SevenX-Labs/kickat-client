@@ -1,11 +1,11 @@
-import { HydrationBoundary } from '@tanstack/react-query';
+import { PageData } from '@/components/common/PageData';
 import { BlogsPage } from '@/components/blog/BlogsPage';
 import { blogsData } from '@/server/pageData';
 
 export default async function Blogs() {
   return (
-    <HydrationBoundary state={await blogsData()}>
+    <PageData entries={await blogsData()}>
       <BlogsPage />
-    </HydrationBoundary>
+    </PageData>
   );
 }
