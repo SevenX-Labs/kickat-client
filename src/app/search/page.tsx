@@ -258,7 +258,7 @@ function SearchPageContent() {
                 {/* Products Grid */}
                 <div className={styles.resultsGrid}>
                   {mapBackendProductListToCards(products as any).map((cardProduct, idx) => (
-                    <ProductCard key={cardProduct.variantId ? `${cardProduct.id}-${cardProduct.variantId}` : cardProduct.id || idx} product={cardProduct} />
+                    <ProductCard key={cardProduct.variantId ? `${cardProduct.id}-${cardProduct.variantId}` : cardProduct.id || idx} product={cardProduct} index={idx} />
                   ))}
                 </div>
 

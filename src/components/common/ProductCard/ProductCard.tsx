@@ -11,6 +11,7 @@ import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { Heart, Star, ShoppingCart, Trash2, Check, Truck, SlidersHorizontal, Crown } from 'lucide-react';
 import { BackendProductVariant, resolveClientProductPricing } from '@/types/product';
+import { FIRST_ROW, GRID_CARD_SIZES } from '@/lib/imageSizes';
 import styles from './ProductCard.module.css';
 
 export interface Product {
@@ -46,9 +47,11 @@ interface ProductCardProps {
   onRemoveFromWishlist?: (id: string, variantId?: string) => void;
   /** 'list' is the wide row with actions; 'grid' is a minimal image-first tile */
   layout?: 'list' | 'grid';
+  /** Place in the list. The pictures of the first row load early */
+  index?: number;
 }
 
-function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }: ProductCardProps) {
+function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list', index }: ProductCardProps) {
   const router = useRouter();
   const { isAuthenticated, user } = useAuth();
   const isVip = Boolean(user?.isVip);
@@ -90,6 +93,10 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
   const isOutOfStock = (product.stock ?? 1) <= 0;
 
   const activeImage = product.image || '/hero-products/dog_food.png';
+  const imageLoading =
+    index !== undefined && index < FIRST_ROW
+      ? ({ loading: 'eager', fetchPriority: index < FIRST_ROW / 2 ? 'high' : 'auto' } as const)
+      : {};
 
   // Only show color swatches if genuine color options exist on the product
   const availableColors = Array.isArray(product.colors) && product.colors.length > 0
@@ -259,7 +266,8 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
               categoryName={product.mainCategory}
               alt={product.name}
               fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1280px) 33vw, 25vw"
+              sizes={GRID_CARD_SIZES}
+              {...imageLoading}
               style={{ objectFit: 'contain' }}
             />
           </div>
@@ -336,6 +344,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list' }
             alt={product.name}
             fill
             sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+            {...imageLoading}
             className={styles.cardImage}
             style={{ objectFit: 'contain' }}
           />

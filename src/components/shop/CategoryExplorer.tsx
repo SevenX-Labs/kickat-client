@@ -496,8 +496,8 @@ function Explorer({
                       viewMode === 'grid' ? styles.productGrid : styles.productList
                     }
                   >
-                    {products.map((product) => (
-                      <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product} />
+                    {products.map((product, index) => (
+                      <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product} index={index} />
                     ))}
                   </div>
                 )}

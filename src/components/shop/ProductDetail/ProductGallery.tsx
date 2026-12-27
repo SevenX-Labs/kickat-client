@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Play, Maximize, Heart, Share2, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useWishlist } from '@/context/WishlistContext';
+import { GALLERY_SIZES } from '@/lib/imageSizes';
 import styles from './ProductDetail.module.css';
 
 interface ProductGalleryProps {
@@ -204,8 +205,7 @@ export function ProductGallery({ images, productId, variantId, brand = 'KickAt' 
                 fill
                 className={styles.mainProductImage}
                 priority={idx === 0}
-                loading="eager"
-                sizes="(max-width: 768px) 100vw, 550px"
+                sizes={GALLERY_SIZES}
               />
             </div>
           ))}

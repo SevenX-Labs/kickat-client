@@ -475,8 +475,8 @@ function Listing({ categorySlug, subcategorySlug, params }: CategoryListingProps
           ) : (
             <>
               <div className={styles.productGrid}>
-                {products.map((product) => (
-                  <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product as any} layout="grid" />
+                {products.map((product, index) => (
+                  <ProductCard key={product.variantId ? `${product.id}-${product.variantId}` : product.id} product={product as any} layout="grid" index={index} />
                 ))}
               </div>
 

@@ -2,7 +2,6 @@
 
 import React, { memo } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { 
   ShieldCheck,
   RotateCcw,
@@ -10,6 +9,8 @@ import {
   ArrowRight, 
   ChevronRight
 } from 'lucide-react';
+import heroAvif from './hero.avif';
+import heroWebp from './hero.webp';
 import styles from './Hero.module.css';
 
 // Paw Print Watermark SVG
@@ -167,17 +168,21 @@ function HeroComponent() {
           {/* Studio Pet & Product Image Container */}
           <div className={styles.pawImageContainer}>
             <div className={styles.pawImageWrapper}>
-              <Image
-                src="/hero.png"
-                alt="Happier Pets, Brighter Days - Food & Treats, Toys & Playtime, Beds & Accessories, Health & Grooming"
-                width={1152}
-                height={864}
-                priority
-                // No `sizes`: a smaller copy gets white lines around the cut-out edges, and the
-                // full size is only about 65 KB
-                draggable={false}
-                className={styles.heroPawImage}
-              />
+              {/* Made in advance, so it does not count as a picture that Vercel makes. It has one size:
+                  a smaller copy gets white lines around the cut-out edges */}
+              <picture style={{ display: 'contents' }}>
+                <source srcSet={heroAvif.src} type="image/avif" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={heroWebp.src}
+                  alt="Happier Pets, Brighter Days - Food & Treats, Toys & Playtime, Beds & Accessories, Health & Grooming"
+                  width={1152}
+                  height={864}
+                  fetchPriority="high"
+                  draggable={false}
+                  className={styles.heroPawImage}
+                />
+              </picture>
 
               {/* Clickable areas over the pets and products in the photo */}
               <div className={styles.hotspotLayer}>

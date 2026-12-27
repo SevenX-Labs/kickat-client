@@ -25,6 +25,8 @@ function shouldBypassNextOptimizer(url: string): boolean {
     return true;
   }
 }
+// Shown until the picture is there
+const LIGHT_PLACEHOLDER = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="%23F7F3EC"/></svg>';
 // Ultimate SVG fallback if static assets ever fail to resolve
 const SVG_FALLBACK = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect width="100%" height="100%" fill="%23F3F4F6"/><path d="M35 40a5 5 0 100-10 5 5 0 000 10zm30 0a5 5 0 100-10 5 5 0 000 10zM50 65c8 0 14-6 14-12H36c0 6 6 12 14 12z" fill="%23D1D5DB"/></svg>';
 
@@ -103,6 +105,7 @@ export function SafeImage({
 
   return (
     <Image
+      placeholder={LIGHT_PLACEHOLDER}
       {...props}
       src={currentSrc}
       alt={alt}
