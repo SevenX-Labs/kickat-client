@@ -146,13 +146,6 @@ function findListedProduct(client: QueryClient, customerKey: string | null, idOr
   return undefined;
 }
 
-/** What is already known about a product from a list, to show while its page loads. */
-export function useListedProduct(idOrSlug: string): ProductDetails | undefined {
-  const client = useQueryClient();
-  const { customerKey } = useAuth();
-  return findListedProduct(client, customerKey, idOrSlug);
-}
-
 /**
  * Full details of a product. The page comes with the guest's version, which is
  * also right for normal customers; a VIP's own copy is loaded to get the VIP prices.
