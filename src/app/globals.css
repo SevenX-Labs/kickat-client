@@ -20,6 +20,24 @@
   --foreground: #171717;
 }
 
+/* Shared page container: the header, Shop by Category and trust strip all use it */
+:root {
+  --container-max: 1440px;
+  --container-pad: 3rem;
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --container-pad: 1.15rem;
+  }
+}
+
+@media (max-width: 520px) {
+  :root {
+    --container-pad: 0.8rem;
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

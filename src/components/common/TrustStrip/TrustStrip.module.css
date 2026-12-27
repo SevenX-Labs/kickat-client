@@ -2,7 +2,7 @@
   width: 100%;
   display: flex;
   justify-content: center;
-  padding: 3rem 2rem;
+  padding: 3rem var(--container-pad);
   background-color: #F7F4EE; /* Soft warm tint section band */
   border-top: 1px solid rgba(0, 0, 0, 0.04);
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
@@ -15,7 +15,7 @@
   border-radius: 20px;
   padding: 1.75rem 2rem;
   width: 100%;
-  max-width: 1240px;
+  max-width: calc(var(--container-max) - 2 * var(--container-pad));
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
   border: 1px solid rgba(0, 0, 0, 0.04);
   overflow: hidden;
@@ -97,7 +97,7 @@
 
 @media (max-width: 1024px) {
   .wrapper {
-    padding: 0 1rem 2rem 1rem;
+    padding: 0 var(--container-pad) 2rem;
   }
 
   .container {

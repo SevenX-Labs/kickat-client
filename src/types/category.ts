@@ -51,8 +51,3 @@ export interface CategoryProductsResponse {
   };
   products: BackendProduct[];
 }
-
-export interface CategorySummary {
-  count: number;
-  imageUrl: string | null;
-}

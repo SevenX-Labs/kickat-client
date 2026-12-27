@@ -4,6 +4,7 @@ import { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import ProductCard from '@/components/common/ProductCard/ProductCard';
+import { Skeleton } from '@/components/ui/Skeleton';
 import { productService } from '@/services/productService';
 import { mapBackendProductListToCards } from '@/types/product';
 import styles from './RelatedProducts.module.css';
@@ -15,7 +16,7 @@ interface RelatedProductsProps {
 
 export function RelatedProducts({ currentProduct }: RelatedProductsProps) {
   const [related, setRelated] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const fetchedTargetRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -99,9 +100,21 @@ export function RelatedProducts({ currentProduct }: RelatedProductsProps) {
       </div>
 
       <div className={styles.relatedProductsGrid}>
-        {related.map((prod) => (
-          <ProductCard key={prod.variantId ? `${prod.id}-${prod.variantId}` : prod.id} product={prod} />
-        ))}
+        {loading && related.length === 0
+          ? Array.from({ length: 4 }, (_, i) => (
+              <div key={i} className={styles.skeletonCard} aria-hidden="true">
+                <Skeleton className={styles.skeletonImage} />
+                <Skeleton className={styles.skeletonTitle} />
+                <Skeleton className={styles.skeletonPrice} />
+              </div>
+            ))
+          : related.map((prod) => (
+              <ProductCard
+                key={prod.variantId ? `${prod.id}-${prod.variantId}` : prod.id}
+                product={prod}
+                layout="grid"
+              />
+            ))}
       </div>
     </div>
   );

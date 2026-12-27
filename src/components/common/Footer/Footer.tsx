@@ -204,9 +204,9 @@ export function Footer() {
             </button>
             <div className={`${styles.accordionContent} ${openSection === "shop" ? styles.contentOpen : ""}`}>
               <Link href="/shop" className={styles.link}>All Products</Link>
-              <Link href="/category/dogs" className={styles.link}>Dog Essentials</Link>
-              <Link href="/category/cats" className={styles.link}>Cat Essentials</Link>
-              <Link href="/category/fish" className={styles.link}>Aquarium & Fish</Link>
+              <Link href="/category/dog" className={styles.link}>Dog Essentials</Link>
+              <Link href="/category/cat" className={styles.link}>Cat Essentials</Link>
+              <Link href="/category/aquarium" className={styles.link}>Aquarium</Link>
               <Link href="/category/birds" className={styles.link}>Birds</Link>
             </div>
           </div>

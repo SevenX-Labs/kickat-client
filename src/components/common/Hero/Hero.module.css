@@ -15,10 +15,10 @@
 /* First Viewport Height for Desktop - Generous, spacious, not squashed */
 @media (min-width: 1024px) {
   .hero {
-    min-height: calc(100svh - 95px);
-    max-height: 860px;
+    min-height: auto;
     height: auto;
-    padding-top: clamp(0.5rem, 1vw, 1.25rem);
+    padding-top: 1rem;
+    padding-bottom: 1.5rem;
   }
 }
 
@@ -496,94 +496,11 @@
   border-radius: 50%;
 }
 
-/* ── 3. BOTTOM CATEGORY NAVIGATION STRIP ── */
-.bottomNavStrip {
-  width: 100%;
-  border-top: 1px solid rgba(229, 135, 42, 0.14);
-  padding: 0.9rem 0;
-  position: relative;
-  z-index: 3;
-  flex-shrink: 0;
-}
-
-.bottomNavContainer {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 clamp(1.25rem, 3.5vw, 3.5rem);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1.5rem;
-}
-
-.categoryLinksRow {
-  display: flex;
-  align-items: center;
-  gap: clamp(0.85rem, 2.2vw, 2rem);
-  flex-wrap: wrap;
-}
-
-.catLinkItem {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  text-decoration: none;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #4B3322;
-  transition: color 0.2s ease, transform 0.2s ease;
-}
-
-.catLinkItem:hover {
-  color: #EE8C32;
-  transform: translateY(-1px);
-}
-
-.catLinkItem:focus-visible {
-  outline: 2px solid #EE8C32;
-  border-radius: 4px;
-}
-
-.catLinkIcon {
-  color: #8A4E2A;
-  transition: color 0.2s ease;
-}
-
-.catLinkItem:hover .catLinkIcon {
-  color: #EE8C32;
-}
-
-.catDivider {
-  color: rgba(229, 135, 42, 0.35);
-  font-size: 0.95rem;
-  user-select: none;
-}
-
-.bottomHandwrittenTag {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  position: relative;
-  flex-shrink: 0;
-}
-
-.handwrittenPhrase {
-  font-family: 'Caveat', var(--font-lora), cursive;
-  font-size: 1.6rem;
-  font-weight: 600;
-  color: #8A4E2A;
-  line-height: 1;
-}
-
-.swirlFlourish {
-  margin-top: -5px;
-}
-
 /* ── MEDIA QUERIES ── */
 
 /* Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
-  .primaryCta, .secondaryCta, .trustPill, .catLinkItem, .ctaArrow {
+  .primaryCta, .secondaryCta, .trustPill, .ctaArrow {
     transition: none;
   }
 }
@@ -614,7 +531,7 @@
     min-height: auto;
     max-height: none;
     padding-top: 2rem;
-    padding-bottom: 0;
+    padding-bottom: 1.5rem;
   }
 
   .container {
@@ -664,21 +581,6 @@
 
   .heroPawImage {
     max-height: 480px;
-  }
-
-  .bottomNavContainer {
-    flex-direction: column;
-    gap: 0.85rem;
-    align-items: center;
-    text-align: center;
-  }
-
-  .categoryLinksRow {
-    justify-content: center;
-  }
-
-  .bottomHandwrittenTag {
-    align-items: center;
   }
 }
 
@@ -751,24 +653,6 @@
 
   .sideNoteWrapper {
     display: none;
-  }
-
-  .categoryLinksRow {
-    overflow-x: auto;
-    width: 100%;
-    padding-bottom: 0.4rem;
-    justify-content: flex-start;
-    -webkit-overflow-scrolling: touch;
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-  }
-
-  .categoryLinksRow::-webkit-scrollbar {
-    display: none;
-  }
-
-  .catLinkItem {
-    flex-shrink: 0;
   }
 }
 

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { Fragment, useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,6 +27,7 @@ import {
   ChevronRight,
   ShieldQuestion,
 } from "lucide-react";
+import { ShopMenu, shopMenuLinks } from "./ShopMenu";
 import styles from "./Navbar.module.css";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
@@ -245,6 +246,9 @@ export function Navbar() {
         <nav className={styles.centerSection} aria-label="Main navigation">
           {desktopNavLinks.map(({ label, href, isActive }) => {
             const active = isActive(pathname);
+            if (label === "Shop") {
+              return <ShopMenu key={label} href={href} isActive={active} />;
+            }
             return (
               <Link
                 key={label}
@@ -514,15 +518,29 @@ export function Navbar() {
               <div className={styles.sideDrawerNav}>
                 <span className={styles.sideDrawerNavGroupTitle}>Navigation</span>
                 {sideDrawerLinks.map(({ label, href, Icon }) => (
-                  <Link
-                    key={label}
-                    href={href}
-                    className={styles.sideDrawerItem}
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <Icon size={18} className={styles.sideDrawerItemIcon} />
-                    <span>{label}</span>
-                  </Link>
+                  <Fragment key={label}>
+                    <Link
+                      href={href}
+                      className={styles.sideDrawerItem}
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      <Icon size={18} className={styles.sideDrawerItemIcon} />
+                      <span>{label}</span>
+                    </Link>
+                    {label === "Shop" &&
+                      shopMenuLinks
+                        .filter((item) => item.href !== href)
+                        .map((item) => (
+                          <Link
+                            key={item.label}
+                            href={item.href}
+                            className={styles.sideDrawerSubItem}
+                            onClick={() => setIsMenuOpen(false)}
+                          >
+                            {item.label}
+                          </Link>
+                        ))}
+                  </Fragment>
                 ))}
 
                 {isAuthenticated && (

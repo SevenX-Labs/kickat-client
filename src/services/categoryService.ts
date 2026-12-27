@@ -4,12 +4,8 @@ import {
   CategoriesResponse,
   CategoryProductsQuery,
   CategoryProductsResponse,
-  CategorySummary,
   SingleCategoryResponse,
 } from '@/types/category';
-
-/** Largest `limit` the category products endpoint accepts. */
-const MAX_PAGE_SIZE = 50;
 
 export const categoryService = {
   /**
@@ -63,33 +59,5 @@ export const categoryService = {
       await enrichProductsWithVariants(res.products);
     }
     return res;
-  },
-
-  /**
-   * Product count and a sample photo for each subcategory, keyed by slug.
-   * The API has no counts endpoint, so this groups the parent's product pages,
-   * and skips variant enrichment because only the category and image are needed.
-   */
-  async getSubcategorySummaries(parentSlug: string): Promise<Record<string, CategorySummary>> {
-    const fetchPage = (page: number) =>
-      api<CategoryProductsResponse>(
-        `/categories/${encodeURIComponent(parentSlug)}/products?limit=${MAX_PAGE_SIZE}&page=${page}`,
-        { method: 'GET' }
-      );
-
-    const first = await fetchPage(1);
-    const rest = await Promise.all(
-      Array.from({ length: Math.max(0, first.meta.totalPages - 1) }, (_, i) => fetchPage(i + 2))
-    );
-
-    const summaries: Record<string, CategorySummary> = {};
-    for (const product of [first, ...rest].flatMap((res) => res.products)) {
-      const slug = product.category?.slug;
-      if (!slug) continue;
-      const summary = (summaries[slug] ??= { count: 0, imageUrl: null });
-      summary.count += 1;
-      summary.imageUrl ??= product.images?.[0] || null;
-    }
-    return summaries;
   },
 };

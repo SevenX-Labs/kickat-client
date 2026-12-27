@@ -8,12 +8,7 @@ import {
   RotateCcw,
   Headset,
   ArrowRight, 
-  ChevronRight,
-  Dog,
-  Cat,
-  Fish,
-  Bird,
-  Rabbit
+  ChevronRight
 } from 'lucide-react';
 import styles from './Hero.module.css';
 
@@ -40,13 +35,6 @@ const MotionAccents = ({ className }: { className?: string }) => (
   <svg className={className} width="32" height="26" viewBox="0 0 32 26" fill="none" aria-hidden="true">
     <line x1="6" y1="22" x2="16" y2="4" stroke="#EE8C32" strokeWidth="2.5" strokeLinecap="round" />
     <line x1="18" y1="24" x2="28" y2="6" stroke="#EE8C32" strokeWidth="2.5" strokeLinecap="round" />
-  </svg>
-);
-
-// Hand-drawn flourish for "Pets Make Life Better"
-const SwirlFlourish = ({ className }: { className?: string }) => (
-  <svg className={className} width="145" height="14" viewBox="0 0 140 14" fill="none" aria-hidden="true">
-    <path d="M2 10C35 3 88 2 138 9" stroke="#EE8C32" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 );
 
@@ -216,49 +204,6 @@ function HeroComponent() {
 
         </div>
 
-      </div>
-
-      {/* ── 3. BOTTOM CATEGORY NAVIGATION STRIP ── */}
-      <div className={styles.bottomNavStrip}>
-        <div className={styles.bottomNavContainer}>
-          
-          <div className={styles.categoryLinksRow}>
-            <Link href="/category/dogs" className={styles.catLinkItem}>
-              <Dog size={20} className={styles.catLinkIcon} />
-              <span>Dogs</span>
-            </Link>
-            <span className={styles.catDivider} aria-hidden="true">|</span>
-
-            <Link href="/category/cats" className={styles.catLinkItem}>
-              <Cat size={20} className={styles.catLinkIcon} />
-              <span>Cats</span>
-            </Link>
-            <span className={styles.catDivider} aria-hidden="true">|</span>
-
-            <Link href="/category/fish" className={styles.catLinkItem}>
-              <Fish size={20} className={styles.catLinkIcon} />
-              <span>Fish</span>
-            </Link>
-            <span className={styles.catDivider} aria-hidden="true">|</span>
-
-            <Link href="/category/birds" className={styles.catLinkItem}>
-              <Bird size={20} className={styles.catLinkIcon} />
-              <span>Birds</span>
-            </Link>
-            <span className={styles.catDivider} aria-hidden="true">|</span>
-
-            <Link href="/category" className={styles.catLinkItem}>
-              <Rabbit size={20} className={styles.catLinkIcon} />
-              <span>Small Pets</span>
-            </Link>
-          </div>
-
-          <div className={styles.bottomHandwrittenTag}>
-            <span className={styles.handwrittenPhrase}>Pets Make Life Better ♡</span>
-            <SwirlFlourish className={styles.swirlFlourish} />
-          </div>
-
-        </div>
       </div>
     </section>
   );

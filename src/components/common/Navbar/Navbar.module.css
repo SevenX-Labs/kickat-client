@@ -22,8 +22,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
-  padding: 0 3rem;
-  max-width: 1440px;
+  padding: 0 var(--container-pad);
+  max-width: var(--container-max);
   margin: 0 auto;
 }
 
@@ -55,6 +55,14 @@
   mix-blend-mode: multiply;
   transform: translateY(-2px) scale(1.1);
   transform-origin: left center;
+}
+
+/* logo-clean.png has blank space on its left (167 of 1161px); pull it back so the
+   visible logo, not the file edge, sits on the container edge */
+@media (min-width: 961px) {
+  .logoWrapper {
+    margin-left: -23px;
+  }
 }
 
 .mobileMenuBtn {
@@ -278,6 +286,104 @@
 
 .dropdownWrapper:hover .chevron {
   transform: rotate(180deg);
+}
+
+/* Shop menu */
+.shopMenuWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* Bridges the gap so the menu stays open while the pointer moves down to it */
+.shopMenuWrapper::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+
+.shopMenuToggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.shopMenuWrapper:hover .chevron,
+.shopMenuToggle[aria-expanded='true'] .chevron {
+  color: #F99205;
+  transform: rotate(180deg);
+}
+
+.shopMenu {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: -16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 0.5rem;
+  background: #ffffff;
+  border: 1px solid rgba(33, 28, 21, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 16px 42px rgba(17, 28, 36, 0.12);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+
+.shopMenuWrapper:hover .shopMenu,
+.shopMenuOpen {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.shopMenuItem {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  color: #38342E;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.shopMenuItem:hover {
+  background: #FFF5EE;
+  color: #B45F06;
+}
+
+.shopMenuToggle:focus-visible,
+.shopMenuItem:focus-visible {
+  outline: 2px solid #1F1B16;
+  outline-offset: 1px;
+}
+
+.sideDrawerSubItem {
+  padding: 0.5rem 0.85rem 0.5rem 3rem;
+  border-radius: 14px;
+  color: #4A453E;
+  font-size: 0.86rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.sideDrawerSubItem:hover,
+.sideDrawerSubItem:active {
+  background: #FFF5EE;
+  color: #B45F06;
 }
 
 .megaMenu {
@@ -531,7 +637,7 @@
   display: flex;
   align-items: center;
   min-width: 100%;
-  animation: scroll 32s linear infinite;
+  animation: scroll 65s linear infinite;
   will-change: transform;
 }
 
@@ -857,7 +963,6 @@
 @media (max-width: 1180px) {
   .container {
     height: 5.75rem;
-    padding: 0 1.15rem;
   }
 
   .leftSection {
@@ -1047,7 +1152,6 @@
 
   .container {
     height: 4.85rem;
-    padding: 0 0.8rem;
   }
 
   .logoWrapper {
