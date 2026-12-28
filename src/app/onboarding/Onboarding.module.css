@@ -41,73 +41,6 @@
   line-height: 1.4;
 }
 
-/* Progress Bar */
-.progressContainer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.65rem 2rem;
-  background: #f9fafb;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.stepWrapper {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.stepNumber {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #e5e7eb;
-  color: #6b7280;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  transition: all 0.25s ease;
-}
-
-.stepWrapper.active .stepNumber {
-  background: #111827;
-  color: #ffffff;
-}
-
-.stepWrapper.completed .stepNumber {
-  background: #f59e0b;
-  color: #ffffff;
-}
-
-.stepLabel {
-  font-size: 0.8rem;
-  font-weight: 500;
-  color: #9ca3af;
-}
-
-.stepWrapper.active .stepLabel {
-  color: #111827;
-  font-weight: 600;
-}
-
-.stepWrapper.completed .stepLabel {
-  color: #374151;
-}
-
-.stepDivider {
-  flex: 1;
-  height: 2px;
-  background: #e5e7eb;
-  margin: 0 0.85rem;
-  border-radius: 2px;
-}
-
-.stepDivider.completed {
-  background: #f59e0b;
-}
-
 /* Form Content */
 .formContent {
   padding: 1.25rem 2rem 0.75rem;
@@ -174,6 +107,15 @@ select.input {
   background-size: 16px;
   padding-right: 2.25rem;
   cursor: pointer;
+}
+
+.sectionTitle {
+  margin: 0.5rem 0 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #f3f4f6;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
 }
 
 /* Row for grid inputs */
@@ -312,7 +254,7 @@ select.input {
 /* Summary Grid */
 .summaryGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
@@ -443,12 +385,6 @@ select.input {
   .header {
     padding: 1rem 1.25rem 0.75rem;
   }
-  .progressContainer {
-    padding: 0.5rem 1rem;
-  }
-  .stepLabel {
-    display: none;
-  }
   .formContent {
     padding: 1rem 1.25rem;
   }
@@ -458,5 +394,12 @@ select.input {
   .formRow {
     grid-template-columns: 1fr;
     gap: 0;
+  }
+}
+
+/* Keep the Submit button clear of the fixed BottomNav */
+@media (max-width: 960px) {
+  .main {
+    padding-bottom: calc(63px + max(6px, env(safe-area-inset-bottom)) + 1rem);
   }
 }

@@ -96,7 +96,7 @@ export const profileService = {
   },
 
   /**
-   * POST /profile/basic (Step 1: Save Basic Profile)
+   * POST /profile/basic (Save Basic Profile)
    */
   async updateBasicProfile(dto: UpdateBasicProfileDto) {
     return api('/profile/basic', {
@@ -106,7 +106,7 @@ export const profileService = {
   },
 
   /**
-   * POST /profile/address (Step 2: Add Delivery Address)
+   * POST /profile/address (Add Delivery Address)
    */
   async addAddress(dto: CreateAddressDto) {
     return api('/profile/address', {
@@ -116,7 +116,7 @@ export const profileService = {
   },
 
   /**
-   * POST /profile/pet (Step 3: Add Pet Profile - triggers profileCompleted: true)
+   * POST /profile/pet (Add Pet Profile)
    */
   async addPet(dto: CreatePetDto) {
     return api('/profile/pet', {
