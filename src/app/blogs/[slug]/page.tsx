@@ -115,6 +115,12 @@ export default async function SingleBlogPage({ params }: SingleBlogPageProps) {
 
             {/* Article Content */}
             {blog.content && (
+              /<[a-z][\s\S]*>/i.test(blog.content) ? (
+                <div
+                  className="prose prose-stone max-w-none text-sm md:text-base text-[#555046] leading-relaxed [&_h2]:text-xl [&_h2]:md:text-2xl [&_h2]:font-bold [&_h2]:text-[#1A1612] [&_h2]:font-serif [&_h2]:pt-4 [&_h2]:pb-2 [&_h2]:border-b [&_h2]:border-[#F3ECE1] [&_h2]:mb-3 [&_h3]:text-base [&_h3]:md:text-lg [&_h3]:font-semibold [&_h3]:text-[#1A1612] [&_h3]:mt-5 [&_h3]:mb-2 [&_p]:mb-4 [&_p]:leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: blog.content }}
+                />
+              ) : (
               <div className="prose prose-stone max-w-none text-sm md:text-base text-[#555046] leading-relaxed space-y-6">
                 {blog.content.split(/\n\n+/).map((block, idx) => {
                   const trimmed = block.trim();
@@ -191,6 +197,7 @@ export default async function SingleBlogPage({ params }: SingleBlogPageProps) {
                   );
                 })}
               </div>
+              )
             )}
 
             {/* Tags */}
