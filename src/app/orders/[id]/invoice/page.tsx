@@ -166,7 +166,11 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         <div className={styles.invoicePaper}>
           <header className={styles.invoiceHeader}>
             <div>
-              <div className={styles.logo}>KickAt.</div>
+              <img
+                src="/logo-clean.png"
+                alt="KickAt"
+                style={{ height: '42px', width: 'auto', objectFit: 'contain', marginBottom: '0.5rem' }}
+              />
               <div className={styles.companyInfo}>
                 KickAt Ecommerce Ltd.<br />
                 100 Retail Park, Andheri East<br />
@@ -300,7 +304,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
           </div>
 
           <footer className={styles.footer}>
-            Thank you for shopping with KickAt! If you have any questions about this invoice, please contact support@kickat.com.
+            Thank you for shopping with KickAt! If you have any questions about this invoice, please contact support@kickat.in.
           </footer>
         </div>
 

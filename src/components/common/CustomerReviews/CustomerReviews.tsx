@@ -46,7 +46,7 @@ function ReviewCard({ review }: { review: DisplayReview }) {
 }
 
 export function CustomerReviews() {
-  const { data = [] } = useTestimonials(8);
+  const { data = [], isLoading } = useTestimonials(8);
   const reviewsList: DisplayReview[] = data
     .map((item: TestimonialItem, idx: number) => {
       const content = item.content || item.comment || "";
@@ -64,6 +64,16 @@ export function CustomerReviews() {
       };
     })
     .filter((review) => Boolean(review.content));
+
+  if (isLoading) {
+    return (
+      <section className={styles.section} aria-busy="true">
+        <div className={styles.container}>
+          <p className="text-center text-sm text-neutral-500 py-12">Loading customer reviews...</p>
+        </div>
+      </section>
+    );
+  }
 
   if (reviewsList.length === 0) {
     return null;

@@ -1365,3 +1365,10 @@
     font-size: 0.76rem;
   }
 }
+
+/* Keep the last row clear of the fixed BottomNav */
+@media (max-width: 960px) {
+  .pageWrapper {
+    padding-bottom: calc(63px + max(6px, env(safe-area-inset-bottom)) + 1rem);
+  }
+}

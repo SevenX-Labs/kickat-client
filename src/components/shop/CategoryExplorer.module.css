@@ -740,45 +740,34 @@
 /* ══════════════════════════════════════════════════════════
    MOBILE RESPONSIVE OVERRIDES (≤ 899px)
    ══════════════════════════════════════════════════════════ */
+/* The page itself scrolls and the rail stays pinned between the header and the bottom nav,
+   so the browser's address bar can collapse and each new category starts at the top. */
 @media (max-width: 899px) {
   .pageWrapper {
-    padding: 0.5rem;
-    height: calc(100dvh - 112px);
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .container {
-    height: 100%;
-    min-height: 0;
+    /* Heights of the sticky Navbar (with its announcement bar) and the fixed BottomNav */
+    --header-height: 117px;
+    --bottom-nav-height: calc(63px + max(6px, env(safe-area-inset-bottom)));
+    min-height: calc(100svh - var(--header-height));
+    padding: 0.5rem 0.5rem calc(var(--bottom-nav-height) + 0.5rem);
   }
 
   .masterLayout {
-    grid-template-columns: 94px 1fr;
+    grid-template-columns: 94px minmax(0, 1fr);
     gap: 0.5rem;
-    height: 100%;
-    min-height: 0;
-    align-items: stretch;
   }
 
   .sidebar {
-    top: 0;
-    height: 100%;
-    max-height: 100%;
-    overflow-y: auto;
+    top: calc(var(--header-height) + 0.5rem);
+    max-height: calc(100vh - var(--header-height) - var(--bottom-nav-height) - 1rem);
+    max-height: calc(100dvh - var(--header-height) - var(--bottom-nav-height) - 1rem);
     overscroll-behavior: contain;
-    flex-shrink: 0;
-    position: sticky;
     gap: 0.35rem;
-    scrollbar-width: none;
+    padding-bottom: 0;
   }
 
-  .mainContent {
-    height: 100%;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior: contain;
+  /* Scroll inside the sidebar instead of squeezing its items */
+  .sidebar > * {
+    flex-shrink: 0;
   }
 
   .sidebar::-webkit-scrollbar {
@@ -849,5 +838,11 @@
 
   .subCardLink {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .pageWrapper {
+    --header-height: 111px;
   }
 }
