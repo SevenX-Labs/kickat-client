@@ -65,11 +65,22 @@ export function Footer() {
     setOpenSection((prev) => (prev === section ? null : section));
   };
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
+    const trimmed = email.trim();
+    if (!trimmed) return;
+    try {
+      const apiBase =
+        process.env.NEXT_PUBLIC_API_URL || "https://api.kickat.in/api/v1";
+      await fetch(`${apiBase}/notifications/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
       setSubscribed(true);
       setEmail("");
+    } catch {
+      // ignore network error
     }
   };
 
