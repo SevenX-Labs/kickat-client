@@ -773,19 +773,27 @@
     scrollbar-width: none;
   }
 
+  .mainContent {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
   .sidebar::-webkit-scrollbar {
     display: none;
   }
 
   .categoriesRail {
-    padding: 0.5rem 0.35rem;
+    padding: 0.4rem 0.3rem;
     border-radius: 14px;
-    gap: 0.4rem;
+    gap: 0.25rem;
   }
 
   .categoryRailItem {
-    padding: 0.65rem 0.35rem;
-    gap: 0.35rem;
+    padding: 0.45rem 0.25rem;
+    gap: 0.25rem;
     border-radius: 12px;
   }
 
