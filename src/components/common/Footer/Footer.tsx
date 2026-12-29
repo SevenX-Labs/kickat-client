@@ -87,38 +87,6 @@ export function Footer() {
   return (
     <footer className={styles.footer}>
       <div className={styles.container}>
-        
-        {/* Value Highlights Bar */}
-        <div className={styles.valueProps}>
-          <div className={styles.valueItem}>
-            <div className={styles.valueIconBox}>
-              <Truck size={18} />
-            </div>
-            <div className={styles.valueContent}>
-              <h4>Free & Fast Shipping</h4>
-              <p>On eligible orders across India</p>
-            </div>
-          </div>
-          <div className={styles.valueItem}>
-            <div className={styles.valueIconBox}>
-              <Sparkles size={18} />
-            </div>
-            <div className={styles.valueContent}>
-              <h4>100% Genuine Care</h4>
-              <p>Vet-formulated & premium quality</p>
-            </div>
-          </div>
-          <div className={styles.valueItem}>
-            <div className={styles.valueIconBox}>
-              <Headphones size={18} />
-            </div>
-            <div className={styles.valueContent}>
-              <h4>Dedicated Support</h4>
-              <p>Friendly help for pet parents</p>
-            </div>
-          </div>
-        </div>
-
         <div className={styles.topSection}>
           
           {/* Brand & Support Touchpoints */}

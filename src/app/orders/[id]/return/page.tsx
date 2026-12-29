@@ -258,7 +258,8 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
             <div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', marginBottom: '1.5rem' }}>
                 {order.items?.map((item) => {
-                  const isSelected = selectedItems[item.id]?.selected;
+                  const isItemReturnable = (item as any).product?.isReturnable !== false;
+                  const isSelected = isItemReturnable && selectedItems[item.id]?.selected;
                   const itemReason = selectedItems[item.id]?.reason || 'damaged';
                   const reasonOther = selectedItems[item.id]?.reasonOther || '';
 
@@ -269,16 +270,18 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
                         border: isSelected ? '1.5px solid #E7A03B' : '1px solid #eaeaea',
                         borderRadius: '16px',
                         padding: '1.25rem',
-                        background: isSelected ? '#fffcf8' : '#fafafa',
+                        background: !isItemReturnable ? '#f5f5f5' : isSelected ? '#fffcf8' : '#fafafa',
+                        opacity: !isItemReturnable ? 0.65 : 1,
                         transition: 'all 0.2s ease',
                       }}
                     >
                       <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                         <input
                           type="checkbox"
+                          disabled={!isItemReturnable}
                           checked={!!isSelected}
-                          onChange={() => toggleItemSelection(item.id)}
-                          style={{ width: '18px', height: '18px', accentColor: '#E7A03B', cursor: 'pointer' }}
+                          onChange={() => isItemReturnable && toggleItemSelection(item.id)}
+                          style={{ width: '18px', height: '18px', accentColor: '#E7A03B', cursor: isItemReturnable ? 'pointer' : 'not-allowed' }}
                         />
                         <div className={styles.itemImageWrapper}>
                           {item.imageUrl || item.image ? (

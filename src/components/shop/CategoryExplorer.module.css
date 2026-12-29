@@ -164,6 +164,9 @@
 
 .categoryRailItem:hover {
   background: #FAF7F2;
+  border-color: rgba(249, 146, 5, 0.2);
+  transform: scale(1.03);
+  box-shadow: 0 4px 14px rgba(249, 146, 5, 0.14);
 }
 
 .categoryRailItemActive {
@@ -188,8 +191,11 @@
   transition: all 0.2s ease;
 }
 
-.categoryRailItem:hover .categoryImageWrap {
-  border-color: rgba(249, 146, 5, 0.3);
+.categoryRailItem:hover .categoryImageWrap,
+.categoryRailItem:hover .allAvatarWrap {
+  border-color: rgba(249, 146, 5, 0.45);
+  transform: scale(1.08);
+  box-shadow: 0 0 0 3px rgba(249, 146, 5, 0.16), 0 4px 12px rgba(249, 146, 5, 0.2);
 }
 
 .categoryRailItemActive .categoryImageWrap {

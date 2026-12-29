@@ -447,6 +447,59 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
           </div>
         </div>
         <span className={styles.taxNote}>Inclusive of all taxes</span>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '4px 10px',
+              borderRadius: '999px',
+              fontSize: '12px',
+              fontWeight: 600,
+              background: '#FFF7ED',
+              color: '#B45309',
+              border: '1px solid #FDE68A',
+            }}
+          >
+            ✓ KickAt Assured
+          </span>
+          {(product as any).isReturnable !== false ? (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '4px 10px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: 600,
+                background: '#ECFDF5',
+                color: '#047857',
+                border: '1px solid #A7F3D0',
+              }}
+            >
+              ↺ Returnable
+            </span>
+          ) : (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '4px 10px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: 600,
+                background: '#FEF2F2',
+                color: '#B91C1C',
+                border: '1px solid #FECACA',
+              }}
+            >
+              ✕ Non-Returnable
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Amazon-style Variety / Option Selector for VARIABLE Products */}
