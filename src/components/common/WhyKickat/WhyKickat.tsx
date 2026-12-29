@@ -1,33 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { Stethoscope, Leaf, Heart, Truck, Shield, Award, Quote } from 'lucide-react';
+import { PackageCheck, Leaf, Heart, Truck, Shield, Award, Quote } from 'lucide-react';
+import { getDeliverySettings } from '@/services/settingsService';
 import styles from './WhyKickat.module.css';
 
 const heroStats = [
   {
     icon: Heart,
-    value: 25000,
+    value: 100000,
     suffix: '+',
-    display: '25K+',
+    display: '1L+',
     label: 'HAPPY PETS',
-    description: 'Trusted by pet parents across the country who refuse to compromise on quality.',
+    description: 'Trusted by pet parents across India who refuse to compromise on quality.',
   },
   {
-    icon: Stethoscope,
-    value: 50,
+    icon: PackageCheck,
+    value: 100,
     suffix: '+',
-    display: '50+',
-    label: 'VET PARTNERS',
-    description: 'Every recipe formulated alongside leading veterinary nutritionists.',
+    display: '100+',
+    label: 'PET ESSENTIALS',
+    description: 'Every KickAt product crafted for daily pet care, comfort, and safety.',
   },
   {
     icon: Leaf,
     value: 100,
     suffix: '%',
     display: '100%',
-    label: 'NATURAL',
-    description: 'Human-grade ingredients. No fillers, no artificial preservatives, ever.',
+    label: 'PET SAFE',
+    description: 'Gentle, vet-conscious ingredients and durable everyday pet gear.',
   },
 ];
 
@@ -69,6 +70,9 @@ function HeroStatCard({ stat, index, isVisible }: { stat: typeof heroStats[0]; i
   const count = useCountUp(stat.value, 2000, isVisible);
 
   const formatCount = (val: number) => {
+    if (stat.value >= 100000) {
+      return val >= 100000 ? '1L' : Math.floor(val / 1000) + 'K';
+    }
     if (stat.value >= 1000) {
       return Math.floor(val / 1000) + 'K';
     }
@@ -96,6 +100,23 @@ function HeroStatCard({ stat, index, isVisible }: { stat: typeof heroStats[0]; i
 export function WhyKickat() {
   const sectionRef = useRef<HTMLElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [returnDays, setReturnDays] = useState<number>(2);
+
+  useEffect(() => {
+    getDeliverySettings()
+      .then((res) => {
+        if (typeof res?.returnWindowDays === 'number' && res.returnWindowDays > 0) {
+          setReturnDays(res.returnWindowDays);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const liveSecondaryStats = [
+    { icon: Truck, value: 'Fast', label: 'NATIONWIDE SHIPPING' },
+    { icon: Shield, value: '100%', label: 'KICKAT ORIGINAL' },
+    { icon: Award, value: `${returnDays} Day`, label: 'EASY RETURNS' },
+  ];
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -137,13 +158,13 @@ export function WhyKickat() {
         <div className={`${styles.quoteCard} ${isVisible ? styles.quoteVisible : ''}`}>
           <Quote className={styles.quoteIcon} strokeWidth={1} />
           <blockquote className={styles.quoteText}>
-            "We started KickAt with a simple promise: to provide our pets with the same high-quality, honest nutrition we demand for ourselves. No shortcuts, just love."
+            "We started KickAt with a simple promise: to bring pet parents honest, reliable, and genuine pet products they can truly trust every single day. No shortcuts, just care."
           </blockquote>
           <div className={styles.quoteAuthor}>
-            <div className={styles.authorAvatar} style={{ background: 'linear-gradient(135deg, #211C15, #38342E)' }}>F</div>
+            <div className={styles.authorAvatar} style={{ background: 'linear-gradient(135deg, #211C15, #38342E)' }}>A</div>
             <div className={styles.authorInfo}>
-              <span className={styles.authorName}>The Founder</span>
-              <span className={styles.authorRole}>KickAt Pets</span>
+              <span className={styles.authorName}>Akash Bhim</span>
+              <span className={styles.authorRole}>Founder, KickAt Pets</span>
             </div>
           </div>
         </div>
@@ -152,7 +173,7 @@ export function WhyKickat() {
       {/* Secondary trust strip */}
       <div className={styles.secondaryStrip}>
         <div className={styles.secondaryInner}>
-          {secondaryStats.map((stat, idx) => {
+          {liveSecondaryStats.map((stat, idx) => {
             const Icon = stat.icon;
             return (
               <div key={idx} className={styles.secondaryItem}>

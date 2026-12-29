@@ -1598,7 +1598,7 @@ function CheckoutPageContent() {
                                 type="text"
                                 required
                                 className={styles.input}
-                                placeholder="e.g. Sahil Hode"
+                                placeholder="Enter your full name"
                                 value={fullName}
                                 onChange={(e) => setFullName(e.target.value)}
                               />
@@ -1617,6 +1617,7 @@ function CheckoutPageContent() {
                                 type="tel"
                                 required
                                 className={styles.inputAlt}
+                                style={{ paddingLeft: '5.5rem' }}
                                 placeholder="10-digit mobile number"
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}

@@ -46,7 +46,7 @@
 
 .searchInput {
   width: 100%;
-  padding: 1rem 1rem 1rem 3rem;
+  padding: 0.9rem 3rem 0.9rem 3rem;
   border-radius: 24px;
   border: 1.5px solid #eaeaea;
   background: #fafafa;
@@ -54,6 +54,28 @@
   color: #111;
   outline: none;
   transition: all 0.2s;
+}
+
+.clearBtn {
+  position: absolute;
+  right: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: #e5e7eb;
+  color: #374151;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.clearBtn:hover {
+  background: #d1d5db;
+  color: #111;
 }
 .searchInput:focus {
   border-color: #E7A03B;
@@ -106,6 +128,57 @@
   color: #111;
 }
 
+.resultsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.resultsTitle {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #111;
+  margin: 0;
+}
+
+.resultsCount {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 0.15rem 0 0;
+}
+
+.sortWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sortLabel {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.sortSelect {
+  padding: 0.45rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #111;
+  cursor: pointer;
+  outline: none;
+}
+.sortSelect:focus {
+  border-color: #E7A03B;
+}
+
 .resultsGrid {
   display: flex;
   flex-direction: column;
@@ -114,7 +187,58 @@
 }
 
 @media (max-width: 640px) {
-  .resultsGrid {
+  .resultsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.resultsTitle {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #111;
+  margin: 0;
+}
+
+.resultsCount {
+  font-size: 0.875rem;
+  color: #6b7280;
+  margin: 0.15rem 0 0;
+}
+
+.sortWrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sortLabel {
+  font-size: 0.875rem;
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.sortSelect {
+  padding: 0.45rem 0.85rem;
+  border-radius: 9999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #111;
+  cursor: pointer;
+  outline: none;
+}
+.sortSelect:focus {
+  border-color: #E7A03B;
+}
+
+.resultsGrid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
     gap: 0.65rem;
