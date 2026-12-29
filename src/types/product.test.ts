@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BackendProduct, mapBackendProductListToCards } from './product';
+import { BackendProduct, mapBackendProductListToCards, transformBackendProduct } from './product';
 
 const variant = (id: string, over = {}) => ({
   id, productId: 'p1', name: id, price: 599, discountPrice: 167, stock: 5, ...over,
@@ -44,5 +44,11 @@ describe('mapBackendProductListToCards', () => {
     expect(cards).toHaveLength(1);
     expect(cards[0]).toMatchObject({ price: 700, stock: 3 });
     expect(cards[0].defaultVariantId).toBeUndefined();
+  });
+});
+
+describe('transformBackendProduct', () => {
+  it.each([true, false, undefined])('passes on isReturnable: %s', (isReturnable) => {
+    expect(transformBackendProduct(product({ isReturnable })).isReturnable).toBe(isReturnable);
   });
 });

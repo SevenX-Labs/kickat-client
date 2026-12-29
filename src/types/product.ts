@@ -59,6 +59,8 @@ export interface BackendProduct {
   isFeatured: boolean;
   isBestSeller: boolean;
   isTrending: boolean;
+  /** Missing in lists such as the catalogue, which do not send it */
+  isReturnable?: boolean;
   type: 'SIMPLE' | 'VARIABLE';
   sku?: string | null;
   shippingWeightKg?: number | null;
@@ -330,6 +332,7 @@ export function transformBackendProduct(bp: BackendProduct) {
     discountPrice: bp.discountPrice,
     vipPrice: bp.vipPrice,
     stock: bp.stock,
+    isReturnable: bp.isReturnable,
     badge: bp.isBestSeller ? 'Best Seller' : bp.isTrending ? 'Trending' : undefined,
     rating: (bp.reviewsCount && bp.reviewsCount > 0) ? (bp.rating ?? 0) : 0,
     reviewsCount: bp.reviewsCount || 0,

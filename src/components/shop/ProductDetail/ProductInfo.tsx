@@ -466,7 +466,8 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
           >
             ✓ KickAt Assured
           </span>
-          {(product as any).isReturnable !== false ? (
+          {/* No badge while it is not known, rather than a wrong promise */}
+          {product.isReturnable === undefined ? null : product.isReturnable ? (
             <span
               style={{
                 display: 'inline-flex',

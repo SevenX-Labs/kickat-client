@@ -47,6 +47,7 @@ export interface Product {
   discountPrice?: number | null;
   vipPrice?: number | null;
   stock?: number;
+  isReturnable?: boolean;
   badge?: string;
   rating: number;
   reviewsCount?: number;
