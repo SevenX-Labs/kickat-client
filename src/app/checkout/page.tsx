@@ -67,6 +67,7 @@ import { loadRazorpayScript } from '@/utils/razorpay';
 import { PaymentMethodType, RazorpayOptions } from '@/types/payment';
 import { AnimatedOrderButton } from './AnimatedOrderButton';
 import styles from './Checkout.module.css';
+import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function generateUUID(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -258,7 +259,7 @@ function CheckoutPageContent() {
       }
     } catch (err: any) {
       console.error('[Checkout] Failed to load checkout session:', err);
-      setCheckoutError(err?.message || 'Failed to load checkout details');
+      setCheckoutError(getUserFriendlyErrorMessage(err, 'Failed to load checkout details'));
     } finally {
       setIsCheckoutLoading(false);
     }
@@ -314,7 +315,7 @@ function CheckoutPageContent() {
         setAddressValidation(valRes);
 
         if (!valRes.serviceable) {
-          setAddressValidationError(valRes.message || 'Pincode is currently not serviceable');
+          setAddressValidationError(getUserFriendlyErrorMessage(valRes.message, 'Pincode is currently not serviceable'));
           setPaymentMethods([]);
           return;
         }
@@ -330,13 +331,13 @@ function CheckoutPageContent() {
           }
         } else if (pincode && pmOutcome.status === 'rejected') {
           console.error('[Checkout] Failed to fetch payment methods:', pmOutcome.reason);
-          setPaymentMethodError(pmOutcome.reason?.message || 'Could not fetch payment methods');
+          setPaymentMethodError(getUserFriendlyErrorMessage(pmOutcome.reason, 'Could not fetch payment methods'));
         }
       } catch (err: any) {
         if (seq !== validationSeqRef.current) return;
         lastValidationKeyRef.current = null;
         console.error('[Checkout] Address validation failed:', err);
-        setAddressValidationError(err?.message || 'Address validation failed. Please check pincode.');
+        setAddressValidationError(getUserFriendlyErrorMessage(err, 'Address validation failed. Please check pincode.'));
         setAddressValidation(null);
       } finally {
         if (seq === validationSeqRef.current) {
@@ -408,7 +409,7 @@ function CheckoutPageContent() {
       );
     } catch (err: any) {
       console.error('[Checkout] Failed to save address:', err);
-      setAddressValidationError(err?.message || 'Failed to save address. Please try again.');
+      setAddressValidationError(getUserFriendlyErrorMessage(err, 'Failed to save address. Please try again.'));
     } finally {
       setIsSavingNewAddress(false);
     }
@@ -426,7 +427,7 @@ function CheckoutPageContent() {
     try {
       await authService.sendUserMobileVerification(phone);
     } catch (err: any) {
-      setPhoneOtpError(err?.message || 'Failed to send OTP. Please try again.');
+      setPhoneOtpError(getUserFriendlyErrorMessage(err, 'Failed to send OTP. Please try again.'));
     } finally {
       setIsSendingPhoneOtp(false);
     }
@@ -446,7 +447,7 @@ function CheckoutPageContent() {
       setIsPhoneModalOpen(false);
       setPhoneOtp('');
     } catch (err: any) {
-      setPhoneOtpError(err?.message || 'Invalid OTP. Please try again.');
+      setPhoneOtpError(getUserFriendlyErrorMessage(err, 'Invalid OTP. Please try again.'));
     } finally {
       setIsVerifyingPhoneOtp(false);
     }
@@ -632,13 +633,13 @@ function CheckoutPageContent() {
       }
 
       if (!paymentRes || (!paymentRes.razorpayOrderId && !paymentRes.key)) {
-        throw new Error(paymentRes?.message || 'Could not initialize payment gateway.');
+        throw new Error(getUserFriendlyErrorMessage(paymentRes?.message, 'We could not start your payment. Please try again.'));
       }
 
       setPaymentStatusText('Loading Razorpay payment window...');
       const scriptLoaded = await loadRazorpayScript();
       if (!scriptLoaded || !window.Razorpay) {
-        throw new Error('Could not load Razorpay SDK. Please check your network connection.');
+        throw new Error('Could not open the payment window. Please check your internet and try again.');
       }
 
       setPaymentFlowState('gateway_open');
@@ -710,7 +711,7 @@ function CheckoutPageContent() {
             } catch (verifyErr: any) {
               console.error('[Checkout] Verification failed:', verifyErr);
               setPaymentFlowState('failed');
-              setOrderError(verifyErr?.message || 'Payment verification failed.');
+              setOrderError(getUserFriendlyErrorMessage(verifyErr, 'Payment verification failed.'));
               resolve(false);
             }
           },
@@ -735,7 +736,7 @@ function CheckoutPageContent() {
         const rzp = new window.Razorpay!(options);
         rzp.on('payment.failed', function (resp: any) {
           console.error('[Razorpay] Payment failed event:', resp.error);
-          const reason = resp.error?.description || resp.error?.reason || 'Payment was declined or cancelled';
+          const reason = getUserFriendlyErrorMessage(resp.error?.description, 'Payment was declined or cancelled');
           setPaymentFlowState('failed');
           setOrderError(`Payment incomplete — your order was not placed (${reason}). Please try again.`);
           setCancelModalReason(reason);
@@ -746,7 +747,7 @@ function CheckoutPageContent() {
       });
     } catch (err: any) {
       console.error('[Checkout] Place order / payment failed:', err);
-      const msg = err?.message || 'Failed to initialize payment. Please try again.';
+      const msg = getUserFriendlyErrorMessage(err, 'Failed to initialize payment. Please try again.');
       setPaymentFlowState('failed');
       setOrderError(msg);
       idempotencyKeyRef.current = generateUUID();
@@ -1874,7 +1875,7 @@ function CheckoutPageContent() {
                                       : method.type === 'COD'
                                       ? 'Pay upon package arrival'
                                       : 'Fast & 100% encrypted online payment'
-                                    : method.reason || 'Not available for this order'}
+                                    : cleanErrorText(method.reason) || 'Not available for this order'}
                                 </p>
                               </div>
                               <div className={styles.paymentRadioCircle}>

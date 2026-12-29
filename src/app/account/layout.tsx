@@ -6,6 +6,7 @@ import AccountSidebarNav from '@/components/account/AccountSidebarNav';
 import { useAuth } from '@/context/AuthContext';
 import { profileService } from '@/services/profileService';
 import styles from './Account.module.css';
+import { getErrorStatus } from '@/lib/errors';
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -63,7 +64,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
         }
       } catch (err: any) {
         console.error("Failed to load profile details:", err);
-        if (err?.message?.includes('Unauthorized') || err?.message?.includes('401')) {
+        if (getErrorStatus(err) === 401) {
           router.replace(`/login?redirect=${encodeURIComponent('/account')}`);
         }
       }

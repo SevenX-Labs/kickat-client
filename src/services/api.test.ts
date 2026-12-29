@@ -79,4 +79,36 @@ describe('access token handling', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(authHeader(1)).toBe('Bearer restored');
   });
+
+  it('never throws raw server or browser text', async () => {
+    const { api } = await loadApi();
+
+    fetchMock.mockImplementation(async () => respond(401, { message: 'Missing, invalid, or reused refresh token' }));
+    await expect(api('/auth/refresh', { method: 'POST' })).rejects.toMatchObject({
+      status: 401,
+      message: 'Your session has expired. Please sign in again.',
+    });
+
+    fetchMock.mockImplementation(async () => new Response('<html>Bad gateway</html>', { status: 502 }));
+    await expect(api('/products')).rejects.toMatchObject({
+      status: 502,
+      message: 'Something went wrong on our end. Please try again in a moment.',
+    });
+
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    const error = await api('/products').catch((err) => err);
+    expect(error.message).toBe('Unable to connect right now. Please check your internet and try again.');
+    // AuthContext keeps the session when there is no status
+    expect(error.status).toBeUndefined();
+  });
+
+  it('reports an expired session when the refresh is refused', async () => {
+    fetchMock.mockImplementation(async () => respond(401, { message: 'Unauthorized' }));
+    const { api, markAuthReady } = await loadApi();
+    markAuthReady();
+    await expect(api('/orders')).rejects.toMatchObject({
+      status: 401,
+      message: 'Your session has expired. Please sign in again.',
+    });
+  });
 });

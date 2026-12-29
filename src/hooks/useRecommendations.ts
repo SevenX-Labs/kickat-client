@@ -5,6 +5,7 @@ import { recommendationService } from '@/services/recommendationService';
 import { BackendProduct } from '@/types/product';
 import { RecentlyViewedItem } from '@/types/recommendation';
 import { waitForAccessToken } from '@/services/api';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export function useRecommended(limit: number = 10) {
   const [products, setProducts] = useState<BackendProduct[]>([]);
@@ -33,7 +34,7 @@ export function useRecommended(limit: number = 10) {
         setPersonalized(false);
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to load recommendations');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to load recommendations'));
       setProducts([]);
     } finally {
       setLoading(false);
@@ -76,7 +77,7 @@ export function useRecentlyViewed(limit: number = 10) {
         setProducts([]);
       }
     } catch (err: any) {
-      setError(err?.message || 'Failed to load recently viewed products');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to load recently viewed products'));
       setProducts([]);
     } finally {
       setLoading(false);

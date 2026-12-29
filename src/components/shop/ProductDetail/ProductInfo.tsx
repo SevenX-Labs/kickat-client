@@ -12,6 +12,7 @@ import { AddressSelectionDrawer } from "./AddressSelectionDrawer";
 import { resolveClientProductPricing } from "@/types/product";
 import styles from "./ProductDetail.module.css";
 import { Product, ProductVariant } from "./ProductDetail";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 interface ProductInfoProps {
   selectedVariant?: ProductVariant | null;
@@ -83,7 +84,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
         }
       } else {
         setDeliveryEstimate(null);
-        setDeliveryError(res?.message || "Delivery is currently unavailable for this pincode.");
+        setDeliveryError(getUserFriendlyErrorMessage(res?.message, "Delivery is currently unavailable for this pincode."));
       }
     } catch {
       setDeliveryEstimate(null);
@@ -328,7 +329,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
       setHasAdded(true);
     } catch (err: any) {
       console.error("Error adding to cart:", err);
-      alert(err?.message || "Could not add item to cart. Please try again.");
+      alert(getUserFriendlyErrorMessage(err, "Could not add item to cart. Please try again."));
     } finally {
       setIsAdding(false);
       isAddingRef.current = false;
@@ -353,7 +354,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
       router.push(targetUrl);
     } catch (err: any) {
       console.error("Error with Buy Now:", err);
-      alert(err?.message || "Could not proceed to checkout. Please try again.");
+      alert(getUserFriendlyErrorMessage(err, "Could not proceed to checkout. Please try again."));
     } finally {
       setIsBuyingNow(false);
     }
@@ -453,13 +454,14 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
               display: 'inline-flex',
               alignItems: 'center',
               gap: '5px',
-              padding: '4px 10px',
+              padding: '5px 12px',
               borderRadius: '999px',
               fontSize: '12px',
-              fontWeight: 600,
-              background: '#FFF7ED',
-              color: '#B45309',
-              border: '1px solid #FDE68A',
+              fontWeight: 700,
+              background: 'linear-gradient(135deg, #F59E0B 0%, #D97706 100%)',
+              color: '#FFFFFF',
+              boxShadow: '0 2px 6px rgba(217, 119, 6, 0.25)',
+              letterSpacing: '0.01em',
             }}
           >
             ✓ KickAt Assured
@@ -470,13 +472,14 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                padding: '4px 10px',
+                padding: '5px 12px',
                 borderRadius: '999px',
                 fontSize: '12px',
-                fontWeight: 600,
-                background: '#ECFDF5',
-                color: '#047857',
-                border: '1px solid #A7F3D0',
+                fontWeight: 700,
+                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)',
+                letterSpacing: '0.01em',
               }}
             >
               ↺ Returnable
@@ -487,13 +490,14 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '5px',
-                padding: '4px 10px',
+                padding: '5px 12px',
                 borderRadius: '999px',
                 fontSize: '12px',
-                fontWeight: 600,
-                background: '#FEF2F2',
-                color: '#B91C1C',
-                border: '1px solid #FECACA',
+                fontWeight: 700,
+                background: 'linear-gradient(135deg, #EF4444 0%, #DC2626 100%)',
+                color: '#FFFFFF',
+                boxShadow: '0 2px 6px rgba(220, 38, 38, 0.25)',
+                letterSpacing: '0.01em',
               }}
             >
               ✕ Non-Returnable

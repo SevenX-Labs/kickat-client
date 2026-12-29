@@ -10,6 +10,7 @@ import { authService } from '@/services/authService';
 import { safeRedirect } from '@/lib/safeRedirect';
 import { OtpSuccessModal } from '@/components/common/OtpSuccessModal/OtpSuccessModal';
 import styles from './GoogleCallback.module.css';
+import { ERROR_MESSAGES, getErrorStatus, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function GoogleCallbackContent() {
   const router = useRouter();
@@ -32,9 +33,10 @@ function GoogleCallbackContent() {
 
       if (errorParam) {
         setStatus('error');
-        setErrorMessage(errorParam);
+        // Never the text from the address bar: it is a code, or anything a link's author wrote
+        setErrorMessage(ERROR_MESSAGES.google);
         setTimeout(() => {
-          router.replace('/login?error=' + encodeURIComponent(errorParam));
+          router.replace('/login?error=' + encodeURIComponent(ERROR_MESSAGES.google));
         }, 2000);
         return;
       }
@@ -62,7 +64,7 @@ function GoogleCallbackContent() {
           }
         }, 2000);
       } catch (err: any) {
-        const msg = err?.message || 'Failed to complete Google authentication';
+        const msg = getErrorStatus(err) === 401 ? ERROR_MESSAGES.google : getUserFriendlyErrorMessage(err, ERROR_MESSAGES.google);
         setStatus('error');
         setErrorMessage(msg);
         setTimeout(() => {

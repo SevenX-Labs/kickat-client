@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/context/AuthContext';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function PrivacyContent() {
   const router = useRouter();
@@ -48,7 +49,7 @@ function PrivacyContent() {
       router.push('/login');
     } catch (err: any) {
       console.error('Logout current device failed:', err);
-      setToastMsg(err?.message || 'Failed to log out. Please try again.');
+      setToastMsg(getUserFriendlyErrorMessage(err, 'Failed to log out. Please try again.'));
       setToastType('error');
     } finally {
       setIsLoggingOutCurrent(false);
@@ -65,7 +66,7 @@ function PrivacyContent() {
       router.push('/login');
     } catch (err: any) {
       console.error('Logout all devices failed:', err);
-      const msg = err?.message || 'Failed to revoke sessions on all devices.';
+      const msg = getUserFriendlyErrorMessage(err, "We couldn't sign you out on all devices. Please try again.");
       setLogoutAllError(msg);
       setToastMsg(msg);
       setToastType('error');

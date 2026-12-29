@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { orderService } from '@/services/orderService';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export interface OrdersContentProps {
   showBackToAccount?: boolean;
@@ -153,7 +154,7 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
       }
     } catch (err: any) {
       console.error('Reorder failed:', err);
-      showToast(err?.message || 'Failed to reorder items. Please try again.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to reorder items. Please try again.'), 'error');
     } finally {
       setReorderingId(null);
     }
@@ -175,11 +176,11 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
         setCancelReasonOther('');
         await fetchUserOrders();
       } else {
-        showToast(res?.message || 'Failed to cancel order.', 'error');
+        showToast(getUserFriendlyErrorMessage(res?.message, 'Failed to cancel order.'), 'error');
       }
     } catch (err: any) {
       console.error('Cancel order failed:', err);
-      showToast(err?.message || 'Failed to cancel order.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to cancel order.'), 'error');
     } finally {
       setCancelling(false);
     }

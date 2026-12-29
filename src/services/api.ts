@@ -1,4 +1,5 @@
 import { CONFIG } from '../constants/config';
+import { createApiError, ERROR_MESSAGES } from '../lib/errors';
 
 interface FetchOptions extends RequestInit {
   data?: Record<string, unknown>;
@@ -110,6 +111,16 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
+/** fetch, but a failed connection has a message that customers may see. It has no `status`. */
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (cause) {
+    if ((cause as Error | undefined)?.name === 'AbortError') throw cause;
+    throw new Error(ERROR_MESSAGES.network, { cause });
+  }
+}
+
 /**
  * A wrapper around native fetch API handling:
  * - Base URL prefixing
@@ -117,6 +128,7 @@ const processQueue = (error: any, token: string | null = null) => {
  * - Attaching Bearer token from client memory
  * - Passing HttpOnly credentials (cookies)
  * - Automatic 401 token refresh queueing & retry
+ * - Errors whose message is safe to show; check `status`, not the message, to tell them apart
  */
 export async function api<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { data, headers, ...customConfig } = options;
@@ -155,14 +167,14 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
   }
   const url = `${CONFIG.API_BASE_URL}${cleanEndpoint.startsWith('/') ? cleanEndpoint : `/${cleanEndpoint}`}`;
 
-  let response = await fetch(url, config);
+  let response = await send(url, config);
 
   // The session restore may have finished while this request was in flight.
   if (response.status === 401 && !isAuthEndpoint && typeof window !== 'undefined') {
     await authReady;
     const restoredToken = getAccessToken();
     if (restoredToken && restoredToken !== token) {
-      response = await fetch(url, {
+      response = await send(url, {
         ...config,
         headers: {
           ...(config.headers as Record<string, string>),
@@ -183,7 +195,7 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
           ...(config.headers as Record<string, string>),
           Authorization: `Bearer ${newToken}`,
         };
-        response = await fetch(url, { ...config, headers: retryHeaders });
+        response = await send(url, { ...config, headers: retryHeaders });
       } catch (err) {
         throw err;
       }
@@ -191,7 +203,7 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
       isRefreshing = true;
 
       try {
-        const refreshRes = await fetch(`${CONFIG.API_BASE_URL}/auth/refresh`, {
+        const refreshRes = await send(`${CONFIG.API_BASE_URL}/auth/refresh`, {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -209,13 +221,13 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
               ...(config.headers as Record<string, string>),
               Authorization: `Bearer ${newAccessToken}`,
             };
-            response = await fetch(url, { ...config, headers: retryHeaders });
+            response = await send(url, { ...config, headers: retryHeaders });
           } else {
-            throw new Error('No access token returned from refresh');
+            throw createApiError(401, 'No access token returned from refresh');
           }
         } else {
           const errorData = await refreshRes.json().catch(() => ({}));
-          const refreshError = new Error(errorData.message || 'Session expired. Please log in again.');
+          const refreshError = createApiError(refreshRes.status, errorData?.message);
           processQueue(refreshError, null);
           setAccessToken(null);
 
@@ -239,16 +251,8 @@ export async function api<T>(endpoint: string, options: FetchOptions = {}): Prom
   }
 
   if (!response.ok) {
-    let errorMessage = 'An error occurred';
-    try {
-      const errorData = await response.json();
-      errorMessage = Array.isArray(errorData.message)
-        ? errorData.message.join(', ')
-        : errorData.message || errorMessage;
-    } catch {
-      errorMessage = response.statusText;
-    }
-    throw Object.assign(new Error(errorMessage), { status: response.status });
+    const errorData = await response.json().catch(() => null);
+    throw createApiError(response.status, errorData?.message ?? response.statusText);
   }
 
   if (response.status === 204 || response.headers.get('content-length') === '0') {

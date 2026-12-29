@@ -6,6 +6,7 @@ import { cartService } from '@/services/cartService';
 import { CartResponse, CartItem, CartSummary, BuyNowResponse } from '@/types/cart';
 import { useAuth } from '@/context/AuthContext';
 import { isProductQuery } from '@/lib/queryKeys';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export interface CartContextType {
   cart: CartResponse | null;
@@ -124,7 +125,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       console.warn('[CartContext] Failed to fetch cart:', err);
-      setError(err?.message || 'Failed to load cart');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to load cart'));
       if (!isAuthenticated) {
         if (typeof window !== 'undefined') {
           localStorage.removeItem(GUEST_SESSION_KEY);
@@ -225,7 +226,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // For example out of stock
       reloadProducts();
       console.error('[CartContext] Add to cart failed:', err);
-      setError(err?.message || 'Could not add item to cart');
+      setError(getUserFriendlyErrorMessage(err, 'Could not add item to cart'));
       throw err;
     } finally {
       setIsUpdating(false);
@@ -291,7 +292,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       console.error('[CartContext] Update quantity failed:', err);
-      setError(err?.message || 'Failed to update item quantity');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to update item quantity'));
       throw err;
     } finally {
       setIsUpdating(false);
@@ -350,7 +351,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } catch (err: any) {
       console.error('[CartContext] Remove item failed:', err);
-      setError(err?.message || 'Failed to remove item');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to remove item'));
       throw err;
     } finally {
       setIsUpdating(false);
@@ -365,7 +366,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return await cartService.buyNow(productId, variantId, quantity);
     } catch (err: any) {
       console.error('[CartContext] Buy now failed:', err);
-      setError(err?.message || 'Buy now failed');
+      setError(getUserFriendlyErrorMessage(err, 'Could not start checkout. Please try again.'));
       throw err;
     } finally {
       setIsUpdating(false);

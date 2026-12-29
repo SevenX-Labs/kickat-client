@@ -45,6 +45,7 @@ import {
   reasonRequiresNote,
   validateCancellationSelection,
 } from '@/lib/cancellation';
+import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function getTimelineIcon(stage: string, isCancelled: boolean) {
   if (isCancelled && stage === 'CANCELLED') {
@@ -163,6 +164,7 @@ function buildLifecycleTimeline(order: any, tracking: any, refundAudits: any[] =
 
       const refundAmt = latestAudit?.amount ?? order?.grandTotal ?? 0;
       const refundRef = latestAudit?.providerRefundId || latestAudit?.transactionReference;
+      const refundFailure = cleanErrorText(latestAudit?.failureReason);
 
       steps.push({
         stage: 'REFUND_INITIATED',
@@ -174,7 +176,7 @@ function buildLifecycleTimeline(order: any, tracking: any, refundAudits: any[] =
         description: isRefundInitiated
           ? `Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} initiated to ${isCod ? 'bank/UPI' : 'original payment method'}${refundRef ? ` (Ref: ${refundRef})` : ''}.`
           : isRefundFailed
-          ? `Automatic refund attempt failed${latestAudit?.failureReason ? `: ${latestAudit.failureReason}` : ''}. Our team is reviewing.`
+          ? `Automatic refund attempt failed${refundFailure ? `: ${refundFailure}` : ''}. Our team is reviewing.`
           : `Refund of ₹${Number(refundAmt).toLocaleString('en-IN')} queued for processing.`,
       });
 
@@ -587,7 +589,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
       }
     } catch (err: any) {
       console.error('Failed to load order:', err);
-      setError(err?.message || 'Failed to load order details. Please check your internet connection.');
+      setError(getUserFriendlyErrorMessage(err, 'Failed to load order details. Please check your internet connection.'));
     } finally {
       setLoading(false);
     }
@@ -618,7 +620,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
       }
     } catch (err: any) {
       console.error('Reorder failed:', err);
-      showToast(err?.message || 'Failed to reorder items.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to reorder items.'), 'error');
     } finally {
       setIsReordering(false);
     }
@@ -632,7 +634,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
       showToast('Invoice PDF downloaded successfully.', 'success');
     } catch (err: any) {
       console.error('Download invoice failed:', err);
-      showToast(err?.message || 'Failed to download invoice PDF. Opening online invoice...', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to download invoice PDF. Opening online invoice...'), 'error');
       router.push(`/orders/${orderId}/invoice`);
     } finally {
       setIsDownloadingPdf(false);
@@ -667,11 +669,11 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
         setCancelReasonOther('');
         await fetchOrderDetails();
       } else {
-        showToast(res?.message || 'Failed to cancel order.', 'error');
+        showToast(getUserFriendlyErrorMessage(res?.message, 'Failed to cancel order.'), 'error');
       }
     } catch (err: any) {
       console.error('Cancel order failed:', err);
-      showToast(err?.message || 'Failed to cancel order.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to cancel order.'), 'error');
     } finally {
       setIsCancelling(false);
     }

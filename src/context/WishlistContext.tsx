@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from './AuthContext';
 import { wishlistService, WishlistItem } from '@/services/wishlistService';
+import { getErrorStatus } from '@/lib/errors';
 
 interface ToggleProductParam {
   id: string;
@@ -73,8 +74,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         setWishlistIds(buildIdsSet(res.items));
       }
     } catch (err: any) {
-      const msg = err?.message || '';
-      if (msg.includes('Too Many Requests') || msg.includes('ThrottlerException')) {
+      if (getErrorStatus(err) === 429) {
         console.warn('[Wishlist] Rate limited, using in-memory state.');
       } else {
         console.error('Failed to load wishlist:', err);
@@ -196,13 +196,13 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
         }
         return nextStatus;
       } catch (err: any) {
-        const msg = (err?.message || '').toLowerCase();
+        const status = getErrorStatus(err);
 
         // Handle conflict or already removed gracefully without reverting valid UI state
-        if (nextStatus && (msg.includes('already in wishlist') || msg.includes('conflict') || msg.includes('409'))) {
+        if (nextStatus && status === 409) {
           setWishlistIds((prev) => new Set(prev).add(key));
           return true;
-        } else if (!nextStatus && (msg.includes('not in wishlist') || msg.includes('not found') || msg.includes('404'))) {
+        } else if (!nextStatus && status === 404) {
           setWishlistIds((prev) => {
             const next = new Set(prev);
             next.delete(key);

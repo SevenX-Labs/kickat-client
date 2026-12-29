@@ -27,6 +27,7 @@ import ProductCard from '@/components/common/ProductCard/ProductCard';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { mapBackendProductListToCards } from '@/types/product';
 import styles from './Search.module.css';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 const FILTER_DEFAULTS = { q: '', sort: 'relevance', page: '1' };
 
@@ -60,7 +61,7 @@ function SearchPageContent() {
   const totalResults = results.data?.pagination?.total ?? 0;
   const totalPages = results.data?.pagination?.totalPages ?? 1;
   const isLoading = results.isPending;
-  const error = results.isError ? results.error.message || 'Search failed. Please try again.' : null;
+  const error = results.isError ? getUserFriendlyErrorMessage(results.error, 'Search failed. Please try again.') : null;
 
   const search = (term: string) => setFilters({ q: term, page: '1' }, { push: true });
 

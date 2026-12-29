@@ -163,7 +163,7 @@ export function WhyKickat() {
           <div className={styles.quoteAuthor}>
             <div className={styles.authorAvatar} style={{ background: 'linear-gradient(135deg, #211C15, #38342E)' }}>A</div>
             <div className={styles.authorInfo}>
-              <span className={styles.authorName}>Akash Bhim</span>
+              <span className={styles.authorName}>Aakash Bhim</span>
               <span className={styles.authorRole}>Founder, KickAt Pets</span>
             </div>
           </div>

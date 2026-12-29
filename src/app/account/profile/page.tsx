@@ -25,6 +25,7 @@ import { useAuth } from "@/context/AuthContext";
 import { profileService, Pet } from "@/services/profileService";
 import { authService } from "@/services/authService";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { getErrorStatus, getUserFriendlyErrorMessage } from "@/lib/errors";
 
 function ProfileDetailsContent() {
   const router = useRouter();
@@ -137,7 +138,7 @@ function ProfileDetailsContent() {
       }
     } catch (err: any) {
       console.error("Failed to load profile details:", err);
-      if (err?.message?.includes("Unauthorized") || err?.message?.includes("401")) {
+      if (getErrorStatus(err) === 401) {
         router.replace(`/login?redirect=${encodeURIComponent("/account/profile")}`);
       }
     } finally {
@@ -292,7 +293,7 @@ function ProfileDetailsContent() {
       router.refresh();
       await fetchFullProfile();
     } catch (err: any) {
-      alert(err?.message || "Failed to update profile details");
+      alert(getUserFriendlyErrorMessage(err, "Failed to update profile details"));
     } finally {
       setIsSaving(false);
     }
@@ -355,7 +356,7 @@ function ProfileDetailsContent() {
       await fetchFullProfile();
     } catch (err: any) {
       console.error("Error saving pet:", err);
-      alert(err?.message || "Failed to save pet details. Please check the information and try again.");
+      alert(getUserFriendlyErrorMessage(err, "Failed to save pet details. Please check the information and try again."));
     } finally {
       setIsSavingPet(false);
     }
@@ -371,7 +372,7 @@ function ProfileDetailsContent() {
       await fetchFullProfile();
     } catch (err: any) {
       console.error("Failed to delete pet:", err);
-      alert(err?.message || "Failed to remove pet. Please try again.");
+      alert(getUserFriendlyErrorMessage(err, "Failed to remove pet. Please try again."));
     } finally {
       setIsDeletingPet(false);
     }
@@ -418,7 +419,7 @@ function ProfileDetailsContent() {
         setResendCooldown(60);
       } catch (err: any) {
         setResendCooldown(0);
-        setOtpError(err?.message || "Failed to send verification code. You can click Resend OTP to try again.");
+        setOtpError(getUserFriendlyErrorMessage(err, "Failed to send verification code. You can click Resend OTP to try again."));
       }
     }
   };
@@ -442,7 +443,7 @@ function ProfileDetailsContent() {
       setResendCooldown(60);
       setResentSuccessMsg(`OTP resent successfully to ${targetDestination}!`);
     } catch (err: any) {
-      setOtpError(err?.message || "Failed to resend OTP code. Please wait a moment.");
+      setOtpError(getUserFriendlyErrorMessage(err, "Failed to resend OTP code. Please wait a moment."));
     } finally {
       setIsResending(false);
     }
@@ -522,7 +523,7 @@ function ProfileDetailsContent() {
       setResentSuccessMsg(null);
       await fetchFullProfile();
     } catch (err: any) {
-      setOtpError(err?.message || "Invalid OTP code. Please check and try again.");
+      setOtpError(getUserFriendlyErrorMessage(err, "Invalid OTP code. Please check and try again."));
     } finally {
       setIsVerifyingOtp(false);
     }

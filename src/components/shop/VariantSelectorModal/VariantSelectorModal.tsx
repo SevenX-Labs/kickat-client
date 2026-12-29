@@ -22,6 +22,7 @@ import { productService } from '@/services/productService';
 import { useCart } from '@/context/CartContext';
 import { useAuth } from '@/context/AuthContext';
 import styles from './VariantSelectorModal.module.css';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export interface VariantSelectorProduct {
   id: string;
@@ -184,7 +185,7 @@ export function VariantSelectorModal({
       onClose();
     } catch (err: any) {
       console.error("Add to cart error:", err);
-      setErrorMsg(err?.message || "Failed to add to cart. Please try again.");
+      setErrorMsg(getUserFriendlyErrorMessage(err, "Failed to add to cart. Please try again."));
     } finally {
       setIsAdding(false);
     }
@@ -220,7 +221,7 @@ export function VariantSelectorModal({
       router.push(targetUrl);
     } catch (err: any) {
       console.error("Buy now error:", err);
-      setErrorMsg(err?.message || "Failed to proceed to checkout. Please try again.");
+      setErrorMsg(getUserFriendlyErrorMessage(err, "Failed to proceed to checkout. Please try again."));
     } finally {
       setIsBuyingNow(false);
     }

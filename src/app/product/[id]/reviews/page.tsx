@@ -9,6 +9,7 @@ import styles from './Reviews.module.css';
 import { reviewService } from '@/services/reviewService';
 import { ReviewItem, ReviewSummaryData } from '@/types/review';
 import { WriteReviewModal } from '@/components/shop/ProductDetail/WriteReviewModal';
+import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export default function ReviewsPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -60,11 +61,11 @@ export default function ReviewsPage({ params }: { params: Promise<{ id: string }
           ...prev,
           [revId]: res.helpfulCount,
         }));
-        setToast(res.message || 'Updated vote');
+        setToast(cleanErrorText(res.message) || 'Updated vote');
         setTimeout(() => setToast(null), 2500);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Action failed';
+      const msg = getUserFriendlyErrorMessage(err, 'Could not save your vote. Please try again.');
       setToast(msg);
       setTimeout(() => setToast(null), 2500);
     }

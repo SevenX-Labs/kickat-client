@@ -17,6 +17,7 @@ import {
 import { profileService, CreateAddressDto } from "@/services/profileService";
 import { useAuth } from "@/context/AuthContext";
 import styles from "./AddressSelectionDrawer.module.css";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 export interface AddressItem {
   id?: string;
@@ -155,7 +156,7 @@ export function AddressSelectionDrawer({
       onClose();
     } catch (err: any) {
       console.error("Failed to add address:", err);
-      setFormError(err?.message || "Failed to save address. Please try again.");
+      setFormError(getUserFriendlyErrorMessage(err, "Failed to save address. Please try again."));
     } finally {
       setIsSavingAddress(false);
     }

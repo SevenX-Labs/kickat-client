@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { MapPin, Loader2, Navigation } from 'lucide-react';
 import styles from './UseLocationButton.module.css';
 import { locationService, DetectedAddress } from '@/services/locationService';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 interface UseLocationButtonProps {
   onLocationDetected: (address: DetectedAddress) => void;
@@ -19,7 +20,7 @@ export function UseLocationButton({ onLocationDetected, className = '' }: UseLoc
       const addressData = await locationService.getCurrentLocationAddress();
       onLocationDetected(addressData);
     } catch (err: any) {
-      alert(err.message || 'Could not fetch location. Please enter manually.');
+      alert(getUserFriendlyErrorMessage(err, 'Could not fetch location. Please enter manually.'));
     } finally {
       setLoading(false);
     }

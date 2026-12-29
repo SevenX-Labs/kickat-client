@@ -19,6 +19,7 @@ import { profileService, CreateAddressDto } from '../../services/profileService'
 import { UseLocationButton } from '../../components/ui/UseLocationButton';
 import { DetectedAddress } from '../../services/locationService';
 import styles from './Onboarding.module.css';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -118,7 +119,7 @@ export default function OnboardingPage() {
       setPhoneOtpCooldown(60);
       setPhoneOtpFeedback({ type: 'success', text: `OTP sent to ${normalized}.` });
     } catch (err: any) {
-      setPhoneOtpFeedback({ type: 'error', text: err?.message || 'Failed to send verification OTP.' });
+      setPhoneOtpFeedback({ type: 'error', text: getUserFriendlyErrorMessage(err, 'Failed to send verification OTP.') });
     } finally {
       setPhoneOtpBusy(false);
     }
@@ -157,7 +158,7 @@ export default function OnboardingPage() {
           : prev
       );
     } catch (err: any) {
-      setPhoneOtpFeedback({ type: 'error', text: err?.message || 'Invalid or expired OTP.' });
+      setPhoneOtpFeedback({ type: 'error', text: getUserFriendlyErrorMessage(err, 'Invalid or expired OTP.') });
     } finally {
       setPhoneOtpBusy(false);
     }
@@ -244,7 +245,7 @@ export default function OnboardingPage() {
       setIsDone(true);
     } catch (err: any) {
       console.error('Submit onboarding error:', err);
-      setErrorMessage(err?.message || 'Failed to save your details. Please try again.');
+      setErrorMessage(getUserFriendlyErrorMessage(err, 'Failed to save your details. Please try again.'));
     } finally {
       setIsSubmitting(false);
     }

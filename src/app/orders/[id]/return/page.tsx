@@ -18,6 +18,7 @@ import styles from './ReturnFlow.module.css';
 import { orderService, Order } from '@/services/orderService';
 import { returnsService } from '@/services/returnsService';
 import { ReturnReason } from '@/types/returns';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 const REASON_OPTIONS: { label: string; value: ReturnReason }[] = [
   { label: 'Item arrived damaged or defective', value: 'damaged' },
@@ -70,7 +71,7 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
         }
       } catch (err: any) {
         console.error('Failed to load order:', err);
-        setError(err?.message || 'Failed to load order details.');
+        setError(getUserFriendlyErrorMessage(err, 'Failed to load order details.'));
       } finally {
         setLoading(false);
       }
@@ -147,11 +148,11 @@ export default function ReturnFlowPage({ params }: { params: Promise<{ id: strin
           setCreatedReturnId((res as any).returnId || res.return?.id || null);
           setStep(3);
         } else {
-          alert(res?.message || 'Failed to submit return request.');
+          alert(getUserFriendlyErrorMessage(res?.message, 'Failed to submit return request.'));
         }
       } catch (err: any) {
         console.error('Failed to submit return:', err);
-        alert(err?.message || 'Failed to submit return request.');
+        alert(getUserFriendlyErrorMessage(err, 'Failed to submit return request.'));
       } finally {
         setSubmitting(false);
       }

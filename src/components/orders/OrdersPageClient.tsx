@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { orderService } from '@/services/orderService';
 import styles from './OrdersPage.module.css';
+import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export interface OrdersPageClientProps {
   showBackToAccount?: boolean;
@@ -239,11 +240,11 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
     setReorderingId(targetId);
     try {
       const res = await orderService.reorder(targetId);
-      showToast(res?.message || 'Items added to your cart successfully!', 'success');
+      showToast(cleanErrorText(res?.message) || 'Items added to your cart successfully!', 'success');
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('cart-item-added'));
     } catch (err: any) {
       console.error('Reorder failed:', err);
-      showToast(err?.message || 'Failed to reorder items. Please try again.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to reorder items. Please try again.'), 'error');
     } finally {
       setReorderingId(null);
     }
@@ -265,11 +266,11 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
         setCancelReasonOther('');
         await fetchUserOrders();
       } else {
-        showToast(res?.message || 'Failed to cancel order.', 'error');
+        showToast(getUserFriendlyErrorMessage(res?.message, 'Failed to cancel order.'), 'error');
       }
     } catch (err: any) {
       console.error('Cancel order failed:', err);
-      showToast(err?.message || 'Failed to cancel order.', 'error');
+      showToast(getUserFriendlyErrorMessage(err, 'Failed to cancel order.'), 'error');
     } finally {
       setCancelling(false);
     }

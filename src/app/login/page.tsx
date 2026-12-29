@@ -20,6 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 import { authService } from "@/services/authService";
 import { OtpSuccessModal } from "@/components/common/OtpSuccessModal/OtpSuccessModal";
 import styles from "./Login.module.css";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 function LoginContent() {
   const searchParams = useSearchParams();
@@ -83,7 +84,7 @@ function LoginContent() {
       setOtpDigits(["", "", "", "", "", ""]);
       setResendCooldown(60);
     } catch (err: any) {
-      setErrorMessage(err?.message || "Failed to send OTP. Please try again.");
+      setErrorMessage(getUserFriendlyErrorMessage(err, "Failed to send OTP. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
@@ -101,7 +102,7 @@ function LoginContent() {
       setOtpDigits(["", "", "", "", "", ""]);
       inputRefs.current[0]?.focus();
     } catch (err: any) {
-      setErrorMessage(err?.message || "Failed to resend OTP.");
+      setErrorMessage(getUserFriendlyErrorMessage(err, "Failed to resend OTP."));
     } finally {
       setIsSubmitting(false);
     }
@@ -194,7 +195,7 @@ function LoginContent() {
         }, 2500);
       }
     } catch (err: any) {
-      setErrorMessage(err?.message || "Invalid OTP code. Please check and try again.");
+      setErrorMessage(getUserFriendlyErrorMessage(err, "Invalid OTP code. Please check and try again."));
       setIsSubmitting(false);
     }
   };

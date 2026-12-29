@@ -23,6 +23,7 @@ import {
   RelatedProductsResponse,
   SingleProductResponse,
 } from '@/types/product';
+import { getErrorStatus } from '@/lib/errors';
 
 export function deduplicateVariants(variants: BackendProductVariant[]): BackendProductVariant[] {
   if (!Array.isArray(variants)) return [];
@@ -159,7 +160,7 @@ export const productService = {
       }
       return res;
     } catch (err: any) {
-      if (err?.message?.includes('Too Many Requests') || err?.status === 429) {
+      if (getErrorStatus(err) === 429) {
         return { success: false, productId: id, relatedProducts: [] };
       }
       throw err;
@@ -284,7 +285,7 @@ export const productService = {
         return res;
       } catch (err: any) {
         // 429 retry: wait 2s and try once more
-        if (err?.message?.includes("429") || err?.message?.toLowerCase().includes("too many")) {
+        if (getErrorStatus(err) === 429) {
           await new Promise((r) => setTimeout(r, 2000));
           const retryRes = await api<DeliveryEstimateResponse>(
             `/shipping/delivery-estimate?${query.toString()}`,

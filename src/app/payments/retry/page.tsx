@@ -22,6 +22,7 @@ import { paymentService } from '@/services/paymentService';
 import { loadRazorpayScript } from '@/utils/razorpay';
 import { PaymentMethodType, RazorpayOptions } from '@/types/payment';
 import styles from './PaymentRetry.module.css';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function generateUUID(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -50,7 +51,7 @@ function PaymentRetryContent() {
   useEffect(() => {
     if (!orderId) {
       setIsLoadingOrder(false);
-      setOrderFetchError('No order ID provided. Please navigate from your Orders page.');
+      setOrderFetchError("We couldn't tell which order this is for. Please open it from your Orders page.");
       return;
     }
 
@@ -69,7 +70,7 @@ function PaymentRetryContent() {
         }
       } catch (err: any) {
         console.error('[Payment Retry] Failed to load order:', err);
-        setOrderFetchError(err?.message || 'Could not fetch order details');
+        setOrderFetchError(getUserFriendlyErrorMessage(err, 'Could not fetch order details'));
       } finally {
         setIsLoadingOrder(false);
       }
@@ -99,7 +100,7 @@ function PaymentRetryContent() {
       if (res.razorpayOrderId && res.key) {
         const scriptLoaded = await loadRazorpayScript();
         if (!scriptLoaded || !window.Razorpay) {
-          throw new Error('Could not load payment gateway SDK. Please check your connection.');
+          throw new Error('Could not open the payment window. Please check your internet and try again.');
         }
 
         const options: RazorpayOptions = {
@@ -126,7 +127,7 @@ function PaymentRetryContent() {
               }
             } catch (verifyErr: any) {
               console.error('[Payment Retry] Verification failed:', verifyErr);
-              setErrorMessage(verifyErr?.message || 'Payment verification failed. Please check order status.');
+              setErrorMessage(getUserFriendlyErrorMessage(verifyErr, 'Payment verification failed. Please check order status.'));
             } finally {
               setIsProcessing(false);
             }
@@ -154,7 +155,7 @@ function PaymentRetryContent() {
       }
     } catch (err: any) {
       console.error('[Payment Retry] Retry failed:', err);
-      setErrorMessage(err?.message || 'Payment retry failed. Please try again.');
+      setErrorMessage(getUserFriendlyErrorMessage(err, 'Payment retry failed. Please try again.'));
       setIsProcessing(false);
     }
   };

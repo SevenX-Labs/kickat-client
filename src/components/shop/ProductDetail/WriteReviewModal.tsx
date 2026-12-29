@@ -21,6 +21,7 @@ import { Product } from "./ProductDetail";
 import { useAuth } from "@/context/AuthContext";
 import { reviewService } from "@/services/reviewService";
 import { ReviewItem, ReviewEligibilityResponse } from "@/types/review";
+import { cleanErrorText, getUserFriendlyErrorMessage } from "@/lib/errors";
 
 interface WriteReviewModalProps {
   product: Product;
@@ -272,7 +273,7 @@ export function WriteReviewModal({
         onClose();
       }, 1500);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to submit review. Please try again.";
+      const msg = getUserFriendlyErrorMessage(err, "Failed to submit review. Please try again.");
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -412,7 +413,7 @@ export function WriteReviewModal({
             </h4>
 
             <p style={{ fontSize: "0.825rem", color: "#78746D", lineHeight: 1.5, margin: 0, maxWidth: "340px" }}>
-              {eligibility.message ||
+              {cleanErrorText(eligibility.message) ||
                 "Only customers who have ordered and received this product can write a review."}
             </p>
 

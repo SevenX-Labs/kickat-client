@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import styles from "./Tracking.module.css";
 import { orderService } from "@/services/orderService";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 interface TrackingCheckpoint {
   stage: string;
@@ -229,7 +230,7 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
         setError("Could not load tracking information. Please try again.");
       }
     } catch (err: any) {
-      setError(err?.message || "Failed to load tracking data.");
+      setError(getUserFriendlyErrorMessage(err, "Failed to load tracking data."));
     } finally {
       setLoading(false);
     }

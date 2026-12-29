@@ -10,6 +10,7 @@ import { authService } from "@/services/authService";
 import { safeRedirect } from "@/lib/safeRedirect";
 import { OtpSuccessModal } from "@/components/common/OtpSuccessModal/OtpSuccessModal";
 import styles from "@/app/auth/callback/google/GoogleCallback.module.css";
+import { ERROR_MESSAGES, getErrorStatus, getUserFriendlyErrorMessage } from "@/lib/errors";
 
 function GoogleCallbackContent() {
   const searchParams = useSearchParams();
@@ -31,9 +32,10 @@ function GoogleCallbackContent() {
 
       if (errorParam) {
         setStatus('error');
-        setErrorMessage(errorParam);
+        // Never the text from the address bar: it is a code, or anything a link's author wrote
+        setErrorMessage(ERROR_MESSAGES.google);
         setTimeout(() => {
-          router.push(`/login?error=${encodeURIComponent(errorParam)}`);
+          router.push(`/login?error=${encodeURIComponent(ERROR_MESSAGES.google)}`);
         }, 2000);
         return;
       }
@@ -58,7 +60,7 @@ function GoogleCallbackContent() {
           }
         } catch (err: any) {
           console.error("Google Auth Exchange Error:", err);
-          const msg = err?.message || "Failed to complete Google authentication";
+          const msg = getErrorStatus(err) === 401 ? ERROR_MESSAGES.google : getUserFriendlyErrorMessage(err, ERROR_MESSAGES.google);
           setStatus('error');
           setErrorMessage(msg);
           setTimeout(() => {
@@ -68,7 +70,7 @@ function GoogleCallbackContent() {
         return;
       }
 
-      const msg = "Authentication code missing";
+      const msg = ERROR_MESSAGES.google;
       setStatus('error');
       setErrorMessage(msg);
       setTimeout(() => {

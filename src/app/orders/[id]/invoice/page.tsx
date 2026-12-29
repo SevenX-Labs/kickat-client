@@ -7,6 +7,7 @@ import styles from './Invoice.module.css';
 import { orderService } from '@/services/orderService';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 export default function InvoicePage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -33,7 +34,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
         }
       } catch (err: any) {
         console.error('Failed to load invoice:', err);
-        setError(err?.message || 'Failed to load invoice details.');
+        setError(getUserFriendlyErrorMessage(err, 'Failed to load invoice details.'));
       } finally {
         setLoading(false);
       }

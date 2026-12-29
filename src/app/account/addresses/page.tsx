@@ -13,6 +13,7 @@ import { UseLocationButton } from '@/components/ui/UseLocationButton';
 import { DetectedAddress } from '@/services/locationService';
 import { profileService } from '@/services/profileService';
 import { useAuth } from '@/context/AuthContext';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function SavedAddressesContent() {
   const { user } = useAuth();
@@ -131,7 +132,7 @@ function SavedAddressesContent() {
       setIsAddOpen(false);
     } catch (err: any) {
       console.error('Error saving address:', err);
-      alert(err?.message || 'Failed to save address. Please try again.');
+      alert(getUserFriendlyErrorMessage(err, 'Failed to save address. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -162,7 +163,7 @@ function SavedAddressesContent() {
       setDeleteId(null);
     } catch (err: any) {
       console.error('Failed to delete address:', err);
-      alert(err?.message || 'Failed to delete address');
+      alert(getUserFriendlyErrorMessage(err, 'Failed to delete address'));
     } finally {
       setIsDeleting(false);
     }

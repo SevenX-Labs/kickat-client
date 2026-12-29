@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     if (!body) {
       return NextResponse.json(
-        { success: false, error: "Invalid JSON payload." },
+        { success: false, error: "Please check the details you entered and try again." },
         { status: 400 }
       );
     }
@@ -235,7 +235,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error?.message || "Could not send your message right now. Please try again or contact us via WhatsApp/Phone.",
+        error: "Could not send your message right now. Please try again or contact us via WhatsApp/Phone.",
       },
       { status: 500 }
     );

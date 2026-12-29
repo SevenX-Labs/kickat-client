@@ -19,6 +19,7 @@ import {
 import styles from '../Returns.module.css';
 import { returnsService } from '@/services/returnsService';
 import { ReturnRecord } from '@/types/returns';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function formatReason(reason: string) {
   const map: Record<string, string> = {
@@ -53,7 +54,7 @@ export default function ReturnDetailsPage({ params }: { params: Promise<{ id: st
         }
       } catch (err: any) {
         console.error('Failed to load return details:', err);
-        setError(err?.message || 'Failed to fetch return details.');
+        setError(getUserFriendlyErrorMessage(err, 'Could not load your return details. Please try again.'));
       } finally {
         setLoading(false);
       }

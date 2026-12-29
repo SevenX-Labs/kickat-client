@@ -1,5 +1,6 @@
 import { api, waitForAccessToken } from './api';
 import { CONFIG } from '../constants/config';
+import { createApiError } from '@/lib/errors';
 
 export interface OrderItem {
   id: string;
@@ -420,7 +421,7 @@ export const orderService = {
       },
     });
     if (!res.ok) {
-      throw new Error('Failed to download invoice PDF');
+      throw createApiError(res.status);
     }
     const blob = await res.blob();
     const downloadUrl = window.URL.createObjectURL(blob);

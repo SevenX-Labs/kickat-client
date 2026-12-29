@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { profileService, CreatePaymentMethodDto } from "@/services/profileService";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 function PaymentMethodsContent() {
   const [methods, setMethods] = useState<any[]>([]);
@@ -111,7 +112,7 @@ function PaymentMethodsContent() {
       resetForm();
       await fetchPaymentMethods();
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to save payment method");
+      setErrorMsg(getUserFriendlyErrorMessage(err, "Failed to save payment method"));
     } finally {
       setSubmitting(false);
     }

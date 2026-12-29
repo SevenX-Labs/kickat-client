@@ -18,6 +18,7 @@ import {
 import styles from './Returns.module.css';
 import { returnsService } from '@/services/returnsService';
 import { ReturnRecord } from '@/types/returns';
+import { getUserFriendlyErrorMessage } from '@/lib/errors';
 
 const STATUS_FILTERS = [
   { label: 'All', value: 'ALL' },
@@ -111,11 +112,7 @@ export default function ReturnsPage() {
       }
     } catch (err: any) {
       console.error('Failed to fetch returns:', err);
-      if (err?.message?.includes('401') || err?.message?.includes('Unauthorized')) {
-        setError('Please sign in to view your return requests.');
-      } else {
-        setError(err?.message || 'Failed to load return requests.');
-      }
+      setError(getUserFriendlyErrorMessage(err, 'Failed to load return requests. Please try again.'));
       setReturns([]);
     } finally {
       setLoading(false);
@@ -190,6 +187,32 @@ export default function ReturnsPage() {
               {filter.label}
             </button>
           ))}
+        </div>
+
+        {/* Return & Refund Policy Summary */}
+        <div
+          style={{
+            background: '#FFFDF9',
+            border: '1px solid #F3E8D6',
+            borderRadius: '16px',
+            padding: '1.25rem 1.5rem',
+            marginBottom: '1.5rem',
+          }}
+        >
+          <h2 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#211C15', marginBottom: '0.65rem' }}>
+            KickAt Return &amp; Refund Policy
+          </h2>
+          <ul style={{ margin: 0, paddingLeft: '1.2rem', color: '#4B5563', fontSize: '0.9rem', lineHeight: 1.65 }}>
+            <li>
+              <strong>Returnable Items:</strong> Accessories such as leashes, collars, harnesses, toys, grooming tools, and feeders can be returned within the active return window after delivery.
+            </li>
+            <li>
+              <strong>Non-Returnable Items:</strong> For hygiene and safety, pet food, treats, shampoos, dry baths, and aquarium liquid medicines are non-returnable.
+            </li>
+            <li>
+              <strong>Quality Check (QC) &amp; Refunds:</strong> Returned items undergo a quick warehouse QC check. Once passed, online payment refunds are initiated automatically to your original payment method, and COD refunds are processed via bank/UPI transfer.
+            </li>
+          </ul>
         </div>
 
         {/* Error Notification */}

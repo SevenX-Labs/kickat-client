@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import styles from "./Contact.module.css";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
+import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 const INQUIRY_CATEGORIES = [
   { id: "Order Status & Delivery", label: "Order & Delivery", icon: Package },
@@ -119,12 +120,15 @@ export default function ContactPage() {
         });
       } else {
         setErrorMessage(
-          data.error || "Could not send your message. Please try again or reach us on WhatsApp."
+          getUserFriendlyErrorMessage(
+            { status: res.status, message: data?.error },
+            "Could not send your message. Please try again or reach us on WhatsApp."
+          )
         );
       }
     } catch (err: any) {
       setErrorMessage(
-        "Network error: Unable to connect to support server. Please check your internet connection."
+        getUserFriendlyErrorMessage(err, "Could not send your message. Please try again or reach us on WhatsApp.")
       );
     } finally {
       setIsSubmitting(false);
