@@ -52,7 +52,7 @@ function AccountWishlistContent() {
             const product = item.product || {};
             const variant = item.variant;
             
-            const activeImg = variant?.imageUrl || (variant?.images && variant.images[0]) || product.image || (product.images && product.images[0]) || '/hero-products/dog_food.png';
+            const activeImg = variant?.imageUrl || (variant?.images && variant.images[0]) || product.image || (product.images && product.images[0]) || '';
             
             // Build accurate product title with variant specification
             let displayName = product.name || 'Product';

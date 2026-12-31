@@ -136,9 +136,9 @@ function HomeProductCardComponent({ product, onRemoveFromWishlist }: HomeProduct
       const cartBtn = (bottomNavCart && window.getComputedStyle(bottomNavCart).display !== 'none' && bottomNavCart.offsetWidth > 0)
         ? bottomNavCart
         : topNavbarCart;
-      const flyingImageSrc = product.image || '/hero-products/dog_food.png';
+      const flyingImageSrc = product.image || '';
 
-      if (cartBtn) {
+      if (cartBtn && flyingImageSrc) {
         const startRect = startElem.getBoundingClientRect();
         const endRect = cartBtn.getBoundingClientRect();
 

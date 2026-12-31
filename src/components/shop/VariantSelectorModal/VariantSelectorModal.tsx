@@ -146,7 +146,7 @@ export function VariantSelectorModal({
   const activeImage = selectedVariant?.imageUrl 
     || (selectedVariant?.images && selectedVariant.images[0])
     || product.image 
-    || '/hero-products/dog_food.png';
+    || '';
 
   const maxStock = selectedVariant ? selectedVariant.stock : (product.stock ?? 1);
   const isSelectedOutOfStock = selectedVariant ? selectedVariant.stock <= 0 : false;

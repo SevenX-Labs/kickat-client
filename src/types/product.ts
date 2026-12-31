@@ -276,7 +276,7 @@ export function mapBackendProductToCard(p: BackendProduct): ProductCardData {
       displayVariant?.images?.[0] ||
       p.imageUrl ||
       p.images?.[0] ||
-      '/hero-products/dog_food.png',
+      '',
     mainCategory: p.category?.name || p.category?.slug || 'Pet Care',
     subCategory: p.petSpecies ? `${p.petSpecies.toLowerCase()} essentials` : 'Essentials',
     brand: p.brand || 'KickAt',
@@ -317,9 +317,6 @@ export function transformBackendProduct(bp: BackendProduct) {
   }
   if (allImages.length === 0 && bp.imageUrl) {
     allImages = [bp.imageUrl];
-  }
-  if (allImages.length === 0) {
-    allImages = ['/hero-products/dog_food.png'];
   }
 
   return {

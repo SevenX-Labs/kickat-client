@@ -49,9 +49,10 @@ const nextConfig: NextConfig = {
     staticGenerationMaxConcurrency: 2,
   },
   images: {
-    // Vercel makes 5,000 pictures a month for free, and each format and width of each picture
-    // counts. So: one format and few widths, kept for a month. A replaced picture has a new
-    // address, so nobody sees an old one.
+    // Bypass Vercel's /_next/image optimizer so hitting the monthly free
+    // transformation quota (HTTP 402) never breaks product/category images.
+    // Images load directly from Supabase Storage / static public assets.
+    unoptimized: true,
     formats: ["image/webp"],
     imageSizes: [128, 384],
     deviceSizes: [640, 828, 1200],

@@ -152,7 +152,7 @@ function Detail({
       ? [selectedVariant.imageUrl]
       : (product.images && product.images.length > 0)
         ? product.images
-        : [product.image || '/hero-products/dog_food.png'];
+        : product.image ? [product.image] : [];
 
   return (
     <div className={styles.pageContainer}>

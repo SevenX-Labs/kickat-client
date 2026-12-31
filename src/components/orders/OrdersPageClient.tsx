@@ -186,7 +186,7 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
               variant: item.variantName || item.variant || 'Standard',
               qty: item.quantity || item.qty || 1,
               price: item.price || 0,
-              image: item.imageUrl || item.image || '/hero-products/dog_food.png',
+              image: item.imageUrl || item.image || '',
               brand: item.brand,
             })),
             timeline: rawStatus === 'CANCELLED'
@@ -605,7 +605,7 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
                       <div className={styles.thumbStack}>
                         <div className={styles.thumb}>
                           <SafeImage
-                            src={order.items[0]?.image || '/hero-products/dog_food.png'}
+                            src={order.items[0]?.image || ''}
                             productName={order.items[0]?.name}
                             alt={order.items[0]?.name || 'Pet product'}
                             width={56}

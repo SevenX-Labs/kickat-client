@@ -92,7 +92,7 @@ function ProductCardComponent({ product, onRemoveFromWishlist, layout = 'list', 
 
   const isOutOfStock = (product.stock ?? 1) <= 0;
 
-  const activeImage = product.image || '/hero-products/dog_food.png';
+  const activeImage = product.image || '';
   const imageLoading =
     index !== undefined && index < FIRST_ROW
       ? ({ loading: 'eager', fetchPriority: index < FIRST_ROW / 2 ? 'high' : 'auto' } as const)

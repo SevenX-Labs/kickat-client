@@ -236,9 +236,9 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
     const cartBtn = (bottomNavCart && window.getComputedStyle(bottomNavCart).display !== "none" && bottomNavCart.offsetWidth > 0)
       ? bottomNavCart
       : topNavbarCart;
-    const imageSrc = (selectedVariant?.imageUrl || selectedVariant?.images?.[0]) || product.image || "/hero-products/dog_food.png";
+    const imageSrc = (selectedVariant?.imageUrl || selectedVariant?.images?.[0]) || product.image || "";
 
-    if (!cartBtn) {
+    if (!cartBtn || !imageSrc) {
       window.dispatchEvent(new CustomEvent("cart-item-added"));
       return;
     }
@@ -249,7 +249,7 @@ export function ProductInfo({ product, selectedVariant, onSelectVariant }: Produ
     const flyingImg = document.createElement("img");
     flyingImg.src = imageSrc;
     flyingImg.alt = "Flying Product Preview";
-    flyingImg.onerror = () => { flyingImg.src = "/hero-products/dog_food.png"; };
+    flyingImg.onerror = () => { flyingImg.remove(); };
 
     const width = 64;
     const height = 64;

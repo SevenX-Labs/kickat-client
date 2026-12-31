@@ -102,10 +102,6 @@ export function Footer() {
                 onContextMenu={(e) => e.preventDefault()}
               />
             </Link>
-            <div className={styles.sinceBadge} aria-label="Trusted since 2021">
-              <span className={styles.sinceDot} aria-hidden="true" />
-              <span>Since 2021</span>
-            </div>
             <p className={styles.tagline}>A bond that never ends.</p>
             
             <div className={styles.brandContacts}>

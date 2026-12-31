@@ -16,7 +16,7 @@ function toCard(item: RecentlyViewedProduct): CatalogProduct {
     // The number of reviews is not saved in this browser, so show no stars
     rating: 0,
     reviewsCount: 0,
-    image: item.imageUrl || '/hero-products/dog_food.png',
+    image: item.imageUrl || '',
     mainCategory: 'Recently Viewed',
     subCategory: 'Essentials',
     brand: 'KickAt',

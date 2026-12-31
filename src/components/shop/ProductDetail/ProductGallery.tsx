@@ -44,7 +44,7 @@ export function ProductGallery({ images, productId, variantId, brand = 'KickAt' 
 
   // Prioritize clean packaging / product shots as hero image (index 0), moving infographics/marketing banners secondary
   const sortedImages = useMemo(() => {
-    const list = Array.isArray(images) && images.length > 0 ? [...images] : ['/hero-products/dog_food.png'];
+    const list = Array.isArray(images) && images.length > 0 ? [...images] : [''];
     const isInfographic = (url: string) => {
       const lower = url.toLowerCase();
       return (

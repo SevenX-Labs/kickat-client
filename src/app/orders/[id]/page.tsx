@@ -1149,7 +1149,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                     {productUrl ? (
                       <Link href={productUrl} className={styles.itemThumbLink} aria-label={`View ${item.productName || 'product'}`}>
                         <SafeImage
-                          src={item.imageUrl || item.image || '/hero-products/dog_food.png'}
+                          src={item.imageUrl || item.image || ''}
                           productName={item.productName}
                           alt={item.productName || 'Ordered Item'}
                           width={72}
@@ -1160,7 +1160,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                       </Link>
                     ) : (
                       <SafeImage
-                        src={item.imageUrl || item.image || '/hero-products/dog_food.png'}
+                        src={item.imageUrl || item.image || ''}
                         productName={item.productName}
                         alt={item.productName || 'Ordered Item'}
                         width={72}

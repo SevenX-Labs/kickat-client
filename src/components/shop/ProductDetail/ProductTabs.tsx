@@ -449,7 +449,7 @@ export function ProductTabs({ product, selectedVariant }: ProductTabsProps) {
             <div className={styles.tabDetailsRightCol}>
               <div className={styles.lifestyleBannerWrap}>
                 <SafeImage
-                  src={(selectedVariant && selectedVariant.images && selectedVariant.images[0]) || product.image || product.images?.[0] || "/hero-products/dog_food.png"}
+                  src={(selectedVariant && selectedVariant.images && selectedVariant.images[0]) || product.image || product.images?.[0] || ""}
                   productName={product.name}
                   categoryName={product.mainCategory || undefined}
                   petSpecies={product.petSpecies || undefined}
