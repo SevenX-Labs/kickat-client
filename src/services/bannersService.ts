@@ -60,6 +60,11 @@ export function deriveAvifUrl(url?: string | null): string | null {
   return null;
 }
 
+export function toRupeeSymbol(text?: string | null): string {
+  if (!text) return '';
+  return text.replace(/\bRs\.?\s*/gi, '₹');
+}
+
 export function isBannerInDateWindow(banner: PublicBanner, nowMs: number = Date.now()): boolean {
   if (banner.startsAt && nowMs < new Date(banner.startsAt).getTime()) return false;
   if (banner.endsAt && nowMs > new Date(banner.endsAt).getTime()) return false;

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { PublicBanner } from '@/services/bannersService';
-import { deriveAvifUrl, isSafeLink } from '@/services/bannersService';
+import { deriveAvifUrl, isSafeLink, toRupeeSymbol } from '@/services/bannersService';
 import styles from './BannerSection.module.css';
 
 interface ImageBannerProps {
@@ -12,15 +12,13 @@ interface ImageBannerProps {
 }
 
 export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
-  const desktopSrc = banner.imageUrl || banner.mobileImageUrl;
-  const hasDistinctMobile = Boolean(
-    banner.mobileImageUrl && banner.imageUrl && banner.mobileImageUrl !== banner.imageUrl,
-  );
-  const mobileSrc = hasDistinctMobile ? banner.mobileImageUrl : desktopSrc;
+  const desktopSrc = banner.imageUrl;
+  const mobileSrc = banner.mobileImageUrl;
+  // Never crop the desktop image into 4:3 on mobile — BannerSection also filters these out on <=768px.
   if (!desktopSrc) return null;
 
   const desktopAvif = deriveAvifUrl(desktopSrc);
-  const mobileAvif = hasDistinctMobile ? deriveAvifUrl(mobileSrc) : null;
+  const mobileAvif = deriveAvifUrl(mobileSrc);
   const href = isSafeLink(banner.linkUrl) ? banner.linkUrl! : '/shop';
   const isExternal = href.startsWith('https://');
   const alt = banner.imageAlt || banner.heading || 'KickAt promotional banner';
@@ -48,48 +46,24 @@ export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
           : styles.overlayShadeLeft;
 
   const hasText = !banner.imageOnly && (banner.heading || banner.subtext || banner.buttonText);
-  // Single-image Image-Only banners use a blurred ambient fill + object-contain foreground
-  // so 100% of baked-in artwork and text stays visible on desktop, tablet, and 360px mobile.
-  const useSmartContain = Boolean(banner.imageOnly && !hasDistinctMobile);
 
   const inner = (
     <>
-      {useSmartContain && (
-        <>
-          <picture className={styles.bannerBackdropPicture} aria-hidden="true">
-            {desktopAvif && <source srcSet={desktopAvif} type="image/avif" />}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={desktopSrc}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className={styles.bannerImgBackdrop}
-            />
-          </picture>
-          <div className={styles.bannerBackdropTint} aria-hidden="true" />
-        </>
-      )}
-
-      <picture
-        className={`${styles.bannerPicture} ${useSmartContain ? styles.bannerPictureContain : ''}`}
-      >
-        {hasDistinctMobile && mobileAvif && (
+      <picture className={styles.bannerPicture}>
+        {mobileSrc && mobileAvif && (
           <source media="(max-width: 768px)" srcSet={mobileAvif} type="image/avif" />
         )}
-        {hasDistinctMobile && mobileSrc && (
-          <source media="(max-width: 768px)" srcSet={mobileSrc} />
-        )}
+        {mobileSrc && <source media="(max-width: 768px)" srcSet={mobileSrc} />}
         {desktopAvif && <source srcSet={desktopAvif} type="image/avif" />}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={desktopSrc}
           alt={alt}
-          width={1440}
-          height={320}
+          width={1920}
+          height={640}
           loading="lazy"
           decoding="async"
-          className={useSmartContain ? styles.bannerImgContain : styles.bannerImg}
+          className={styles.bannerImg}
           onError={() => onBroken(banner.id)}
         />
       </picture>
@@ -98,11 +72,15 @@ export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
         <>
           <div className={shadeClass} aria-hidden="true" />
           <div className={`${styles.imageContent} ${alignClass} ${toneClass}`}>
-            {banner.heading && <h2 className={styles.imgHeading}>{banner.heading}</h2>}
-            {banner.subtext && <p className={styles.imgSubtext}>{banner.subtext}</p>}
+            {banner.heading && (
+              <h2 className={styles.imgHeading}>{toRupeeSymbol(banner.heading)}</h2>
+            )}
+            {banner.subtext && (
+              <p className={styles.imgSubtext}>{toRupeeSymbol(banner.subtext)}</p>
+            )}
             {banner.buttonText && (
               <span className={styles.imgCta}>
-                {banner.buttonText}
+                {toRupeeSymbol(banner.buttonText)}
                 <ArrowRight size={15} />
               </span>
             )}

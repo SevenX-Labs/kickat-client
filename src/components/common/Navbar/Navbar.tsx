@@ -36,7 +36,7 @@ import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { recommendationService } from "@/services/recommendationService";
 import KickCoinIcon from "@/components/kickcoins/KickCoinIcon";
 import { kickcoinsService } from "@/services/kickcoinsService";
-import { bannersService } from "@/services/bannersService";
+import { bannersService, toRupeeSymbol } from "@/services/bannersService";
 
 const desktopNavLinks = [
   {
@@ -159,7 +159,9 @@ function AnnouncementMarquee({ deliveryMarqueeText }: { deliveryMarqueeText: str
       .getPublicBanners()
       .then((res) => {
         if (!active) return;
-        const firstCoupon = res?.firstCouponAnnouncement || null;
+        const firstCoupon = res?.firstCouponAnnouncement
+          ? toRupeeSymbol(res.firstCouponAnnouncement)
+          : null;
         setCouponAnnouncement(firstCoupon);
       })
       .catch(() => {
