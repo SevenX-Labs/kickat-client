@@ -860,6 +860,17 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   const extraFee = Number(order.extraFeeAmount ?? 0) + Number(order.codFee ?? 0);
   const discountAmount = Number(order.discountAmount ?? 0);
   const grandTotal = Number(order.grandTotal ?? order.totalAmount ?? subtotal);
+  // Only display a "+GST" row on legacy orders where GST was actually added on top.
+  const hasExclusiveGst =
+    gstAmount > 0 &&
+    grandTotal >
+      subtotal +
+        deliveryFee +
+        extraFee -
+        Number(order.couponDiscount ?? 0) -
+        Number(order.coinDiscount ?? 0) -
+        discountAmount +
+        0.5;
 
   // Payment badge details
   const rawPayStatus = String(order.paymentStatus || '').toUpperCase();
@@ -1607,8 +1618,8 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 </div>
               )}
 
-              {/* GST */}
-              {gstAmount > 0 && (
+              {/* GST (shown only on legacy orders where GST was added on top) */}
+              {hasExclusiveGst && (
                 <div className={styles.priceRow}>
                   <span className={styles.priceRowLabel}>
                     GST {order.gstPercentage ? `(${order.gstPercentage}%)` : ''}

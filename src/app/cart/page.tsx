@@ -67,19 +67,13 @@ export default function CartPage() {
   // Delivery fee calculation from server authoritative summary or live delivery settings
   const deliveryFee = isFreeShipping ? 0 : (summary?.deliveryFee ?? (delivery?.deliveryFee ?? 0));
   
-  // Tax from server summary or live tax settings (Admin configurable)
-  const isTaxEnabled = tax ? tax.gstEnabled : true;
-  const isTaxInclusive = tax ? tax.taxInclusive : false;
-  const gstPercentage = summary?.gstPercentage ?? tax?.gstPercentage ?? 0;
-  const gstRate = gstPercentage / 100;
-  const taxAmount = summary?.gstAmount ?? summary?.taxAmount ?? summary?.tax ?? (isTaxEnabled ? (subtotal * gstRate) : 0);
-  
   // Extra / Handling fee directly from server
   const platformFee = summary?.extraFeeAmount ?? (delivery?.extraFeeEnabled ? (delivery?.extraFeeAmount ?? 0) : 0);
   const extraFeeName = summary?.extraFeeName || delivery?.extraFeeName || 'Platform Fee';
-  
-  const taxForTotal = isTaxInclusive ? 0 : taxAmount;
-  const grandTotal = summary?.grandTotal ?? summary?.totalAmount ?? summary?.total ?? (subtotal + taxForTotal + deliveryFee + platformFee);
+
+  // All catalog prices are strictly GST-inclusive; never add GST on top or show a tax fee row.
+  const taxForTotal = 0;
+  const grandTotal = summary?.grandTotal ?? summary?.totalAmount ?? summary?.total ?? (subtotal + deliveryFee + platformFee);
   const [kickCoinsQuote, setKickCoinsQuote] = useState<KickCoinsQuote | null>(null);
   const [useKickCoins, setUseKickCoins] = useState<boolean>(false);
   const [appliedCoupon, setAppliedCoupon] = useState<CustomerCoupon | null>(null);
@@ -159,10 +153,7 @@ export default function CartPage() {
 
   const appliedCouponDiscount = appliedCoupon ? appliedCoupon.discountRupees : 0;
   const discountedSubtotal = Math.max(0, subtotal - appliedCouponDiscount);
-  const adjustedTaxForTotal =
-    appliedCouponDiscount > 0 && isTaxEnabled && !isTaxInclusive && gstRate > 0
-      ? Number(((discountedSubtotal + ((summary as any)?.gstAppliesToDelivery ? deliveryFee : 0)) * gstRate).toFixed(2))
-      : taxForTotal;
+  const adjustedTaxForTotal = 0;
   const grandTotalAfterCoupon =
     appliedCouponDiscount > 0
       ? Math.max(1, Number((discountedSubtotal + adjustedTaxForTotal + deliveryFee + platformFee).toFixed(2)))
@@ -452,21 +443,6 @@ export default function CartPage() {
               <div className={`${styles.summaryRow} ${styles.discountRow}`}>
                 <span>Product Savings</span>
                 <span>-₹{productDiscount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-              </div>
-            )}
-
-            {isTaxEnabled && (taxAmount > 0 || gstPercentage > 0) && (
-              <div className={styles.summaryRow}>
-                <span>
-                  {isTaxInclusive ? 'Inclusive GST' : 'Estimated Tax'}
-                  {gstPercentage > 0 ? ` (${gstPercentage}% GST)` : ''}
-                </span>
-                <span>
-                  {isTaxInclusive
-                    ? `Included (₹${taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
-                    : `₹${taxAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                  }
-                </span>
               </div>
             )}
 

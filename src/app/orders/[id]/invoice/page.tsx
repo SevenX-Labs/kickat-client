@@ -280,7 +280,7 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
 
             {Number(summary.gstAmount || summary.taxAmount || 0) > 0 && (
               <div className={styles.summaryRow}>
-                <span>GST {summary.gstPercentage ? `(${summary.gstPercentage}%)` : ''}</span>
+                <span>GST Included {summary.gstPercentage ? `(${summary.gstPercentage}%)` : ''}</span>
                 <span>₹{Number(summary.gstAmount || summary.taxAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
               </div>
             )}

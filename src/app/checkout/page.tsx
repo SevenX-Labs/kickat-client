@@ -1085,7 +1085,17 @@ function CheckoutPageContent() {
     const receiptCodFee = isCod ? (summarySource?.codFee ?? 0) : 0;
     const receiptExtraFeeName = summarySource?.extraFeeName;
     const receiptExtraFeeAmount = summarySource?.extraFeeAmount ?? 0;
-    const receiptGrandTotal = summarySource?.grandTotal ?? (placedOrder.grandTotal || (receiptSubtotal + receiptDeliveryFee + receiptGstAmount + receiptCodFee + receiptExtraFeeAmount));
+    const receiptGrandTotal = summarySource?.grandTotal ?? (placedOrder.grandTotal || (receiptSubtotal + receiptDeliveryFee + receiptCodFee + receiptExtraFeeAmount));
+    const receiptHasExclusiveGst =
+      receiptGstAmount > 0 &&
+      receiptGrandTotal >
+        receiptSubtotal +
+          receiptDeliveryFee +
+          receiptCodFee +
+          receiptExtraFeeAmount -
+          Number(placedOrder.couponDiscount || 0) -
+          Number((placedOrder as any).coinDiscount || 0) +
+          0.5;
 
     const handleCopyOrderNumber = (text: string) => {
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -1342,7 +1352,7 @@ function CheckoutPageContent() {
                   </span>
                 </div>
               )}
-              {receiptGstAmount > 0 && (
+              {receiptHasExclusiveGst && (
                 <div className={styles.receiptFinancialRow}>
                   <span className={styles.receiptFinancialLabel}>
                     Tax / GST {receiptGstPercentage ? `(${receiptGstPercentage}%)` : ''}
@@ -1474,7 +1484,8 @@ function CheckoutPageContent() {
     ? (currentMethodItem?.extraFee ?? publicPayment?.cod?.extraFee ?? 0)
     : 0;
   const activeCodFee = (selectedPaymentMethod === 'COD' && rawCodFee > 0) ? rawCodFee : 0;
-  const isTaxInclusive = publicSettings?.tax?.taxInclusive ?? false;
+  // All catalog prices are strictly GST-inclusive; never add GST on top or show a GST row.
+  const isTaxInclusive = true;
   const appliedCouponDiscount = appliedCoupon?.discountRupees ?? 0;
   const serverCouponDeduction = summary?.couponDiscount ?? 0;
   const effectiveDiscountedSubtotal = Math.max(0, subtotal - appliedCouponDiscount);
