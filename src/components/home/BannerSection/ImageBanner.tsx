@@ -12,13 +12,12 @@ interface ImageBannerProps {
 }
 
 export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
-  const desktopSrc = banner.imageUrl;
-  const mobileSrc = banner.mobileImageUrl;
-  // Never crop the desktop image into 4:3 on mobile — BannerSection also filters these out on <=768px.
+  const desktopSrc = banner.imageUrl || banner.mobileImageUrl;
+  const mobileSrc = banner.mobileImageUrl || desktopSrc;
   if (!desktopSrc) return null;
 
   const desktopAvif = deriveAvifUrl(desktopSrc);
-  const mobileAvif = deriveAvifUrl(mobileSrc);
+  const mobileAvif = mobileSrc !== desktopSrc ? deriveAvifUrl(mobileSrc) : null;
   const href = isSafeLink(banner.linkUrl) ? banner.linkUrl! : '/shop';
   const isExternal = href.startsWith('https://');
   const alt = banner.imageAlt || banner.heading || 'KickAt promotional banner';

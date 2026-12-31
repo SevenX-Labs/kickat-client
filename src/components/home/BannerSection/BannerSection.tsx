@@ -25,7 +25,6 @@ export function BannerSection() {
   const [focused, setFocused] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -35,14 +34,8 @@ export function BannerSection() {
     const onMotion = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     motionMq.addEventListener?.('change', onMotion);
 
-    const mobileMq = window.matchMedia('(max-width: 768px)');
-    setIsMobile(mobileMq.matches);
-    const onMobile = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mobileMq.addEventListener?.('change', onMobile);
-
     return () => {
       motionMq.removeEventListener?.('change', onMotion);
-      mobileMq.removeEventListener?.('change', onMobile);
     };
   }, []);
 
@@ -94,11 +87,8 @@ export function BannerSection() {
       .filter((b) => !brokenIds.has(b.id))
       .filter((b) => isBannerInDateWindow(b, now))
       .filter((b) => {
-        // Never crop desktop image into 4:3 on mobile — hide image banners without a mobile image.
-        if (b.bannerKind === 'IMAGE') {
-          if (!b.imageUrl) return false;
-          if (isMobile && !b.mobileImageUrl) return false;
-        }
+        // Common image serves both desktop and mobile so every active banner shows & auto-slides.
+        if (b.bannerKind === 'IMAGE' && !b.imageUrl && !b.mobileImageUrl) return false;
         return true;
       })
       .filter((b) => {
@@ -113,7 +103,7 @@ export function BannerSection() {
         return true;
       })
       .slice(0, 5);
-  }, [rawBanners, brokenIds, isAuthenticated, firstOrderEligible, isMobile]);
+  }, [rawBanners, brokenIds, isAuthenticated, firstOrderEligible]);
 
   useEffect(() => {
     if (activeIndex >= visibleBanners.length && visibleBanners.length > 0) {
@@ -210,15 +200,24 @@ export function BannerSection() {
             className={styles.track}
             style={{ transform: `translateX(-${activeIndex * 100}%)` }}
           >
-            {visibleBanners.map((banner) => (
-              <div key={banner.id} className={styles.slide}>
-                {banner.bannerKind === 'COUPON' ? (
-                  <CouponTicketBanner banner={banner} />
-                ) : (
-                  <ImageBanner banner={banner} onBroken={handleBroken} />
-                )}
-              </div>
-            ))}
+            {visibleBanners.map((banner, idx) => {
+              const isCoupon = banner.bannerKind === 'COUPON';
+              const isActiveSlide = idx === activeIndex;
+              return (
+                <div
+                  key={banner.id}
+                  className={`${styles.slide} ${isCoupon ? styles.slideCoupon : styles.slideImage} ${
+                    isActiveSlide ? styles.slideActive : styles.slideInactive
+                  }`}
+                >
+                  {isCoupon ? (
+                    <CouponTicketBanner banner={banner} />
+                  ) : (
+                    <ImageBanner banner={banner} onBroken={handleBroken} />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 

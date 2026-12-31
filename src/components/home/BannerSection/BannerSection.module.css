@@ -52,16 +52,17 @@
   overflow: hidden;
 }
 
-/* Rich smooth gradients with strong contrast (never small white text on light orange) */
+/* Light, clean, simple warm coupon theme (no heavy solid orange block) */
 .ticketOrange {
-  background: linear-gradient(128deg, #db5a00 0%, #c64700 56%, #9b3300 100%);
-  color: #ffffff;
+  background: linear-gradient(128deg, #fffdf8 0%, #fff1d9 56%, #fce1b6 100%);
+  color: #111c24;
+  box-shadow: inset 0 0 0 1px #f1d3a4;
 }
 
 .ticketCream {
-  background: linear-gradient(128deg, #fdf2dc 0%, #f8e0b6 56%, #f2cb8e 100%);
+  background: linear-gradient(128deg, #fffef9 0%, #faf3e6 56%, #f3e4cb 100%);
   color: #111c24;
-  box-shadow: inset 0 0 0 1px #e8c996;
+  box-shadow: inset 0 0 0 1px #e7d5b8;
 }
 
 .ticketNavy {
@@ -79,7 +80,7 @@
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(circle, rgba(255, 224, 178, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(249, 146, 5, 0.14) 0%, transparent 70%);
 }
 
 .decorBlobTwo {
@@ -91,15 +92,19 @@
   border-radius: 50%;
   pointer-events: none;
   z-index: 0;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.65) 0%, transparent 70%);
 }
 
 .ticketCream .decorBlobOne {
-  background: radial-gradient(circle, rgba(249, 146, 5, 0.18) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(249, 146, 5, 0.1) 0%, transparent 70%);
 }
 
 .ticketNavy .decorBlobOne {
   background: radial-gradient(circle, rgba(249, 146, 5, 0.2) 0%, transparent 70%);
+}
+
+.ticketNavy .decorBlobTwo {
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
 }
 
 /* Max 2 large, very faint paws (replaces repeating paw grid) */
@@ -112,8 +117,8 @@
   transform: rotate(-18deg);
   pointer-events: none;
   z-index: 0;
-  color: #ffffff;
-  opacity: 0.065;
+  color: #d97706;
+  opacity: 0.055;
 }
 
 .decorPawTwo {
@@ -125,14 +130,20 @@
   transform: rotate(22deg);
   pointer-events: none;
   z-index: 0;
-  color: #ffffff;
-  opacity: 0.055;
+  color: #d97706;
+  opacity: 0.05;
 }
 
 .ticketCream .decorPawOne,
 .ticketCream .decorPawTwo {
   color: #b44600;
-  opacity: 0.055;
+  opacity: 0.05;
+}
+
+.ticketNavy .decorPawOne,
+.ticketNavy .decorPawTwo {
+  color: #ffffff;
+  opacity: 0.06;
 }
 
 /* LEFT ZONE (42%) */
@@ -159,15 +170,15 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   line-height: 1.2;
-  background: rgba(17, 28, 36, 0.34);
-  color: #fff8ee;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #ffedd5;
+  color: #b44600;
+  border: 1px solid #f6c48a;
 }
 
 .ticketCream .eyebrow {
-  background: #b44600;
-  color: #ffffff;
-  border-color: transparent;
+  background: #f5e6cc;
+  color: #8f3900;
+  border-color: #e3c396;
 }
 
 .ticketNavy .eyebrow {
@@ -184,12 +195,11 @@
   line-height: 0.96;
   letter-spacing: -0.03em;
   margin: 0;
-  text-shadow: 0 4px 16px rgba(17, 28, 36, 0.12);
+  color: #c95400;
 }
 
 .ticketCream .discountHero {
   color: #b44600;
-  text-shadow: none;
 }
 
 .ticketNavy .discountHero {
@@ -202,11 +212,11 @@
   font-weight: 700;
   line-height: 1.2;
   margin: 0;
-  color: #ffffff;
+  color: #111c24;
 }
 
-.ticketCream .offerLine {
-  color: #111c24;
+.ticketNavy .offerLine {
+  color: #ffffff;
 }
 
 .summaryLine {
@@ -214,11 +224,11 @@
   font-weight: 600;
   line-height: 1.3;
   margin: 0;
-  color: #fff3e3;
+  color: #4b5563;
 }
 
 .ticketCream .summaryLine {
-  color: #463a2e;
+  color: #4b3f33;
 }
 
 .ticketNavy .summaryLine {
@@ -330,11 +340,11 @@
 .dashedLine {
   width: 0;
   height: calc(100% - 42px);
-  border-left: 2px dashed rgba(255, 245, 230, 0.58);
+  border-left: 2px dashed rgba(180, 70, 0, 0.28);
 }
 
 .ticketCream .dashedLine {
-  border-left-color: rgba(154, 74, 0, 0.34);
+  border-left-color: rgba(154, 74, 0, 0.28);
 }
 
 .ticketNavy .dashedLine {
@@ -370,7 +380,7 @@
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #ffe8cc;
+  color: #9a4a00;
 }
 
 .ticketCream .useCodeLabel {
@@ -483,10 +493,6 @@
 .endDate {
   font-size: clamp(0.68rem, 0.88cqw, 0.8rem);
   font-weight: 600;
-  color: #fff2e0;
-}
-
-.ticketCream .endDate {
   color: #5c4b3a;
 }
 
@@ -725,7 +731,7 @@
   color: #211c15;
 }
 
-/* ── MOBILE 4:3 (<= 768px, fits cleanly down to 320px) ── */
+/* ── MOBILE (<= 768px): single common image fits naturally with zero crop, zero blur, zero empty bars ── */
 @media (max-width: 768px) {
   .section {
     padding: 1rem 16px 0.5rem;
@@ -736,8 +742,40 @@
     box-shadow: 0 10px 26px rgba(17, 28, 36, 0.08);
   }
 
+  /* Stack slides smoothly on mobile so a wide 3:1 image & compact 16:10 coupon each keep exact height (no bars!) */
+  .track {
+    display: block;
+    position: relative;
+    transform: none !important;
+    transition: none;
+  }
+
   .slide {
-    aspect-ratio: 4 / 3;
+    width: 100%;
+    transition: opacity 0.4s ease;
+  }
+
+  .slideImage {
+    aspect-ratio: 2.88 / 1;
+  }
+
+  .slideCoupon {
+    aspect-ratio: 16 / 10;
+  }
+
+  .slideActive {
+    position: relative;
+    z-index: 2;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .slideInactive {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .navArrow {
@@ -831,11 +869,11 @@
     width: calc(100% - 28px);
     height: 0;
     border-left: none;
-    border-top: 2px dashed rgba(255, 245, 230, 0.58);
+    border-top: 2px dashed rgba(180, 70, 0, 0.28);
   }
 
   .ticketCream .dashedLine {
-    border-top-color: rgba(154, 74, 0, 0.34);
+    border-top-color: rgba(154, 74, 0, 0.28);
   }
 
   .ticketNavy .dashedLine {
