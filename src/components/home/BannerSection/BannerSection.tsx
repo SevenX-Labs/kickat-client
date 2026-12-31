@@ -192,18 +192,24 @@ export function BannerSection() {
             className={styles.track}
             style={{ transform: `translateX(-${activeIndex * 100}%)` }}
           >
-            {visibleBanners.map((banner) => (
-              <div
-                key={banner.id}
-                className={`${styles.slide} ${isMulti ? styles.slideMulti : ''}`}
-              >
-                {banner.bannerKind === 'COUPON' ? (
-                  <CouponTicketBanner banner={banner} />
-                ) : (
-                  <ImageBanner banner={banner} onBroken={handleBroken} />
-                )}
-              </div>
-            ))}
+            {visibleBanners.map((banner) => {
+              const isSingleImageOnly =
+                !isMulti && banner.bannerKind === 'IMAGE' && Boolean(banner.imageOnly);
+              return (
+                <div
+                  key={banner.id}
+                  className={`${styles.slide} ${isMulti ? styles.slideMulti : ''} ${
+                    isSingleImageOnly ? styles.slideSingleImageOnly : ''
+                  }`}
+                >
+                  {banner.bannerKind === 'COUPON' ? (
+                    <CouponTicketBanner banner={banner} />
+                  ) : (
+                    <ImageBanner banner={banner} onBroken={handleBroken} />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
 

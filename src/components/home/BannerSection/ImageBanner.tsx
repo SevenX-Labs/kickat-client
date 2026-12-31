@@ -13,11 +13,14 @@ interface ImageBannerProps {
 
 export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
   const desktopSrc = banner.imageUrl || banner.mobileImageUrl;
-  const mobileSrc = banner.mobileImageUrl || banner.imageUrl;
+  const hasDistinctMobile = Boolean(
+    banner.mobileImageUrl && banner.imageUrl && banner.mobileImageUrl !== banner.imageUrl,
+  );
+  const mobileSrc = hasDistinctMobile ? banner.mobileImageUrl : desktopSrc;
   if (!desktopSrc) return null;
 
   const desktopAvif = deriveAvifUrl(desktopSrc);
-  const mobileAvif = deriveAvifUrl(mobileSrc);
+  const mobileAvif = hasDistinctMobile ? deriveAvifUrl(mobileSrc) : null;
   const href = isSafeLink(banner.linkUrl) ? banner.linkUrl! : '/shop';
   const isExternal = href.startsWith('https://');
   const alt = banner.imageAlt || banner.heading || 'KickAt promotional banner';
@@ -45,22 +48,48 @@ export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
           : styles.overlayShadeLeft;
 
   const hasText = !banner.imageOnly && (banner.heading || banner.subtext || banner.buttonText);
+  // Single-image Image-Only banners use a blurred ambient fill + object-contain foreground
+  // so 100% of baked-in artwork and text stays visible on desktop, tablet, and 360px mobile.
+  const useSmartContain = Boolean(banner.imageOnly && !hasDistinctMobile);
 
   const inner = (
     <>
-      <picture className={styles.bannerPicture}>
-        {mobileAvif && <source media="(max-width: 768px)" srcSet={mobileAvif} type="image/avif" />}
-        {mobileSrc && <source media="(max-width: 768px)" srcSet={mobileSrc} />}
+      {useSmartContain && (
+        <>
+          <picture className={styles.bannerBackdropPicture} aria-hidden="true">
+            {desktopAvif && <source srcSet={desktopAvif} type="image/avif" />}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={desktopSrc}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className={styles.bannerImgBackdrop}
+            />
+          </picture>
+          <div className={styles.bannerBackdropTint} aria-hidden="true" />
+        </>
+      )}
+
+      <picture
+        className={`${styles.bannerPicture} ${useSmartContain ? styles.bannerPictureContain : ''}`}
+      >
+        {hasDistinctMobile && mobileAvif && (
+          <source media="(max-width: 768px)" srcSet={mobileAvif} type="image/avif" />
+        )}
+        {hasDistinctMobile && mobileSrc && (
+          <source media="(max-width: 768px)" srcSet={mobileSrc} />
+        )}
         {desktopAvif && <source srcSet={desktopAvif} type="image/avif" />}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={desktopSrc}
           alt={alt}
           width={1440}
-          height={300}
+          height={320}
           loading="lazy"
           decoding="async"
-          className={styles.bannerImg}
+          className={useSmartContain ? styles.bannerImgContain : styles.bannerImg}
           onError={() => onBroken(banner.id)}
         />
       </picture>
