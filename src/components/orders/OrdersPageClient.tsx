@@ -526,6 +526,7 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
             <div className={styles.list}>
               {visibleOrders.map((order) => {
                 const tone = statusTone(order.status);
+                const statusLabel = order.rawStatus === 'OUT_FOR_DELIVERY' ? 'Out for delivery' : order.status;
                 const orderTargetId = order.rawId || order.id;
                 const cancellable = isOrderCancellable(order);
                 const cancellationNote =
@@ -570,7 +571,7 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
                     <div className={styles.cardTopRow}>
                       <span className={`${styles.badge} ${toneBadge[tone]}`}>
                         <StatusIcon status={order.status} size={13} />
-                        <span>{order.status}</span>
+                        <span>{statusLabel}</span>
                       </span>
                       <span className={styles.headDate}>{order.date}</span>
                     </div>

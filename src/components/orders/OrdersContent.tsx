@@ -351,14 +351,14 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                       </Link>
                       <span className={styles.orderDate}>{order.date}</span>
                     </div>
-                    <Badge variant={order.status.toLowerCase() as any}>{order.status}</Badge>
+                    <Badge variant={order.status.toLowerCase() as any}>{order.rawStatus === 'OUT_FOR_DELIVERY' ? 'Out for delivery' : order.status}</Badge>
                   </div>
 
                   {/* Expandable Timeline Dropdown */}
                   <div className={styles.orderTimelineWrap}>
                     <button type="button" className={styles.timelineToggle} onClick={() => toggleExpanded(order.id)}>
                       <CheckCircle2 size={16} color="var(--acc-success, #16A34A)" />
-                      <span>{order.status} on {order.date}</span>
+                      <span>{order.rawStatus === 'OUT_FOR_DELIVERY' ? 'Out for delivery' : order.status} on {order.date}</span>
                       <ChevronDown
                         size={16}
                         className={`${styles.timelineChevron} ${expandedOrders.has(order.id) ? styles.timelineChevronOpen : ''}`}
