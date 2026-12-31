@@ -103,7 +103,7 @@
 .logoLink {
   display: inline-flex;
   align-items: center;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.6rem;
   width: fit-content;
   background: transparent;
   transition: opacity 0.2s ease;
@@ -120,6 +120,34 @@
   height: auto;
   filter: invert(1) hue-rotate(180deg) contrast(200%) brightness(1.2);
   mix-blend-mode: screen;
+}
+
+.sinceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
+  padding: 0.32rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border-radius: 999px;
+  background: rgba(249, 146, 5, 0.14);
+  border: 1px solid rgba(249, 146, 5, 0.48);
+  color: #FFB03A;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1;
+  box-shadow: 0 0 18px rgba(249, 146, 5, 0.15);
+}
+
+.sinceDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #F99205;
+  box-shadow: 0 0 8px rgba(249, 146, 5, 0.8);
+  flex-shrink: 0;
 }
 
 .tagline {
