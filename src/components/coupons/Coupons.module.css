@@ -1,0 +1,606 @@
+.card {
+  margin: 0.75rem 0;
+  border: 1px solid rgba(33, 28, 21, 0.1);
+  border-radius: 14px;
+  background: #fffcf9;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.appliedCard {
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  animation: couponPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hintCard {
+  background: #fff8ec;
+  border: 1px dashed rgba(249, 146, 5, 0.45);
+}
+
+@keyframes couponPop {
+  0% {
+    transform: scale(0.97);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.leftGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.iconBadge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: #fff1dc;
+  color: #c96400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.appliedIconBadge {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.titleCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.primaryText {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #211c15;
+  line-height: 1.25;
+}
+
+.appliedText {
+  color: #166534;
+}
+
+.subText {
+  font-size: 0.75rem;
+  color: #6b635a;
+  line-height: 1.25;
+}
+
+.appliedSub {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.actionBtn {
+  min-height: 36px;
+  padding: 0 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(249, 146, 5, 0.4);
+  background: #ffffff;
+  color: #b45309;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.actionBtn:hover {
+  background: #fff3df;
+  border-color: #f99205;
+}
+
+.removeBtn {
+  min-height: 36px;
+  padding: 0 0.7rem;
+  border-radius: 9999px;
+  border: 1px solid #86efac;
+  background: #ffffff;
+  color: #dc2626;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.removeBtn:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.noticeBanner {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  padding: 0.45rem 0.65rem;
+}
+
+.errorText {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.inlineForm {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.codeInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: 1px solid rgba(33, 28, 21, 0.2);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #211c15;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.codeInput:focus {
+  border-color: #f99205;
+  box-shadow: 0 0 0 3px rgba(249, 146, 5, 0.14);
+}
+
+.applyBtn {
+  min-height: 44px;
+  padding: 0 1.15rem;
+  border: none;
+  border-radius: 10px;
+  background: #f99205;
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.applyBtn:hover:not(:disabled) {
+  background: #e08304;
+}
+
+.applyBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Bottom Sheet / Modal */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: rgba(17, 28, 36, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 86vh;
+  max-height: 86dvh;
+  background: #fffcf9;
+  border-radius: 22px 22px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 -10px 40px rgba(17, 28, 36, 0.25);
+  animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 769px) {
+  .backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+
+  .sheet {
+    border-radius: 20px;
+    max-height: 82vh;
+  }
+}
+
+@keyframes sheetSlideUp {
+  0% {
+    transform: translateY(24px);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 1.15rem;
+  border-bottom: 1px solid rgba(33, 28, 21, 0.08);
+  background: #ffffff;
+}
+
+.sheetTitle {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #111c24;
+  margin: 0;
+}
+
+.closeBtn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 9999px;
+  border: 1px solid rgba(33, 28, 21, 0.12);
+  background: #faf7f2;
+  color: #38342e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sheetBody {
+  padding: 1rem 1.15rem 1.35rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.sectionHeading {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7a756d;
+  margin: 0.25rem 0 0;
+}
+
+.couponItem {
+  border: 1px solid rgba(33, 28, 21, 0.12);
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.couponItemDisabled {
+  background: #f5f2ed;
+  border-color: rgba(33, 28, 21, 0.08);
+  opacity: 0.85;
+}
+
+.couponItemTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.codePill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border-radius: 8px;
+  border: 1.5px dashed #f99205;
+  background: #fff8ec;
+  color: #9a4a00;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.codePillDisabled {
+  border-color: #a8a29e;
+  background: #e7e5e4;
+  color: #57534e;
+}
+
+.itemApplyBtn {
+  min-height: 36px;
+  padding: 0 0.9rem;
+  border-radius: 9999px;
+  border: none;
+  background: #f99205;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.itemApplyBtn:hover:not(:disabled) {
+  background: #e08304;
+}
+
+.itemTitle {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #111c24;
+  margin: 0;
+}
+
+.itemSave {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.itemReason {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 1.5rem 0.5rem;
+  font-size: 0.86rem;
+  color: #6b635a;
+}
+
+.spinIcon {
+  animation: couponSpin 0.8s linear infinite;
+}
+
+@keyframes couponSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.applyBtnApplied {
+  background: #15803d !important;
+  color: #ffffff !important;
+}
+
+.viewAllLinkBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #c96400;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.viewAllLinkBtn:hover {
+  color: #9a4a00;
+}
+
+/* Celebration Toast / Mini Popup */
+.celebrationOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100010;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(17, 28, 36, 0.36);
+  backdrop-filter: blur(2px);
+  animation: celFadeIn 0.2s ease-out;
+}
+
+@keyframes celFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.celebrationCard {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(180deg, #fffdf8 0%, #f0fdf4 100%);
+  border: 1.5px solid #86efac;
+  border-radius: 24px;
+  padding: 1.65rem 1.35rem 1.3rem;
+  text-align: center;
+  box-shadow: 0 22px 54px rgba(17, 28, 36, 0.22);
+  overflow: hidden;
+  animation: celPopIn 0.34s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes celPopIn {
+  0% {
+    transform: scale(0.84) translateY(12px);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.celebrationClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  border: 1px solid rgba(33, 28, 21, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+  color: #57534e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.confettiLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confettiPiece {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiBurst 1.15s cubic-bezier(0.16, 0.84, 0.44, 1) forwards;
+}
+
+@keyframes confettiBurst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+.celebrationIconWrap {
+  position: relative;
+  z-index: 2;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 0.75rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #22c55e 0%, #15803d 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.36);
+}
+
+.celebrationCodeChip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0.28rem 0.85rem;
+  border-radius: 9999px;
+  border: 1.5px dashed #f99205;
+  background: #fff8ec;
+  color: #9a4a00;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.55rem;
+}
+
+.celebrationTitle {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #14532d;
+  line-height: 1.25;
+}
+
+.celebrationSavings {
+  position: relative;
+  z-index: 2;
+  margin: 0.35rem 0 0;
+  font-size: 1.38rem;
+  font-weight: 900;
+  color: #15803d;
+  letter-spacing: -0.02em;
+}
+
+.celebrationSub {
+  position: relative;
+  z-index: 2;
+  margin: 0.25rem 0 1rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #4d6b57;
+}
+
+.celebrationBtn {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.celebrationBtn:hover {
+  background: #166534;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appliedCard,
+  .sheet,
+  .spinIcon,
+  .celebrationOverlay,
+  .celebrationCard,
+  .confettiPiece {
+    animation: none !important;
+  }
+  .confettiLayer {
+    display: none;
+  }
+}

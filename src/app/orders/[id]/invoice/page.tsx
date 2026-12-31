@@ -285,6 +285,28 @@ export default function InvoicePage({ params }: { params: Promise<{ id: string }
               </div>
             )}
 
+            {Number(summary.couponDiscount || 0) > 0 && (
+              <div className={styles.summaryRow}>
+                <span style={{ color: '#15803D', fontWeight: 600 }}>
+                  Coupon {summary.couponCode ? `(${summary.couponCode})` : 'Discount'}
+                </span>
+                <span style={{ color: '#15803D', fontWeight: 700 }}>
+                  -₹{Number(summary.couponDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+
+            {Number(summary.coinDiscount || 0) > 0 && (
+              <div className={styles.summaryRow}>
+                <span style={{ color: '#15803D', fontWeight: 600 }}>
+                  KickCoins Discount
+                </span>
+                <span style={{ color: '#15803D', fontWeight: 700 }}>
+                  -₹{Number(summary.coinDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                </span>
+              </div>
+            )}
+
             {Number(summary.discountAmount || 0) > 0 && (
               <div className={styles.summaryRow}>
                 <span>Discount Applied</span>

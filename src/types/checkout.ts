@@ -14,6 +14,9 @@ export interface CheckoutFees {
   isExtraFeeCompulsory?: boolean;
   codFee: number;
   grandTotal: number;
+  couponCode?: string | null;
+  couponDiscount?: number;
+  couponAutoApplied?: boolean;
   coinsUsed?: number;
   coinDiscount?: number;
   scratchCard?: PublicScratchCard | null;
@@ -75,6 +78,14 @@ export interface CheckoutResponse {
   isBuyNow?: boolean;
   buyNowItem?: BuyNowSessionItem;
   summary: CheckoutSummary;
+  coupon?: {
+    id: string;
+    code: string;
+    title: string;
+    discountRupees: number;
+    discountPaise: number;
+    autoApplied?: boolean;
+  } | null;
   kickcoins?: KickCoinsQuote;
   addresses: CheckoutAddress[];
   paymentMethods: string[];
@@ -135,6 +146,8 @@ export interface PlaceOrderDto {
   buyNowItem?: BuyNowItemDto;
   useKickCoins?: boolean;
   hasActiveCoupon?: boolean;
+  couponCode?: string;
+  skipAutoApply?: boolean;
 }
 
 /**
@@ -160,6 +173,9 @@ export interface PlaceOrderResponse {
   orderNumber: string;
   status: string;
   grandTotal: number;
+  couponCode?: string | null;
+  couponDiscount?: number;
+  couponAutoApplied?: boolean;
   coinsUsed?: number;
   coinDiscount?: number;
   scratchCard?: PublicScratchCard | null;

@@ -1619,6 +1619,18 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
                 </div>
               )}
 
+              {/* Coupon Discount */}
+              {Number(order.couponDiscount ?? 0) > 0 && (
+                <div className={styles.priceRow}>
+                  <span className={styles.priceRowLabel} style={{ color: '#15803D', fontWeight: 700 }}>
+                    Coupon {order.couponCode ? `(${order.couponCode})` : 'Discount'}
+                  </span>
+                  <span className={styles.discountRowValue}>
+                    -₹{Number(order.couponDiscount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              )}
+
               {/* Discount */}
               {discountAmount > 0 && (
                 <div className={styles.priceRow}>

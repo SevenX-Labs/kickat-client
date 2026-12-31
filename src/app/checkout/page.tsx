@@ -9,6 +9,17 @@ import {
   dispatchKickCoinsUpdated,
   kickcoinsService,
 } from '@/services/kickcoinsService';
+import CouponCard from '@/components/coupons/CouponCard';
+import {
+  CustomerCoupon,
+  clearCheckoutCouponState,
+  couponsService,
+  formatRsAmount,
+  getSavedCouponCode,
+  isAutoCouponDismissed,
+  setAutoCouponDismissed,
+  setSavedCouponCode,
+} from '@/services/couponsService';
 
 const ScratchCardModal = dynamic(
   () => import('@/components/kickcoins/ScratchCardModal'),
@@ -147,6 +158,11 @@ function CheckoutPageContent() {
   const [placedOrder, setPlacedOrder] = useState<PlaceOrderResponse | null>(null);
   const [useKickCoins, setUseKickCoins] = useState<boolean>(false);
   const [kickCoinsQuote, setKickCoinsQuote] = useState<KickCoinsQuote | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<CustomerCoupon | null>(null);
+  const [couponAutoApplied, setCouponAutoApplied] = useState<boolean>(false);
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const lastCouponKeyRef = useRef<string | null>(null);
   const [successScratchCard, setSuccessScratchCard] = useState<PublicScratchCard | null>(null);
   const [showScratchModal, setShowScratchModal] = useState<boolean>(false);
   const [finalOrderedItems, setFinalOrderedItems] = useState<any[]>([]);
@@ -382,12 +398,63 @@ function CheckoutPageContent() {
   useEffect(() => {
     if (!checkoutData?.summary?.subtotal) return;
     let active = true;
+    const savedCode = getSavedCouponCode();
+    const skipAuto = !savedCode && isAutoCouponDismissed();
+    const baseSubtotal = checkoutData.summary.subtotal;
+    const baseGrandBeforeCoupon =
+      checkoutData.summary.grandTotal +
+      (checkoutData.summary.couponDiscount ?? 0) +
+      (selectedPaymentMethod === 'COD' ? (checkoutData.summary.codFee ?? 0) : 0);
+
+    void couponsService
+      .evaluate({
+        code: savedCode || undefined,
+        orderAmount: baseSubtotal,
+        grandTotalBeforeCoupon: baseGrandBeforeCoupon,
+        skipAutoApply: skipAuto,
+      })
+      .then((res) => {
+        if (!active) return;
+        const nextKey = res.applied ? `${res.applied.code}:${res.applied.discountPaise}` : null;
+        if (lastCouponKeyRef.current && lastCouponKeyRef.current !== nextKey) {
+          if (!res.applied && savedCode) {
+            setCouponNotice(res.error || `Coupon ${savedCode} no longer applies after your cart changed.`);
+            setSavedCouponCode(null);
+          } else if (res.applied) {
+            setCouponNotice(`Total updated — ${res.applied.code} saves Rs ${formatRsAmount(res.applied.discountRupees)}.`);
+          }
+        }
+        lastCouponKeyRef.current = nextKey;
+        setAppliedCoupon(res.applied);
+        setCouponAutoApplied(Boolean(res.autoApplied));
+        setCouponError(res.applied ? null : (savedCode ? res.error : null));
+        if (res.applied) {
+          setUseKickCoins(false);
+          if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '0');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [checkoutData?.summary?.subtotal, checkoutData?.summary?.grandTotal, checkoutData?.summary?.couponDiscount, checkoutData?.summary?.codFee, selectedPaymentMethod]);
+
+  useEffect(() => {
+    if (!checkoutData?.summary?.subtotal) return;
+    let active = true;
+    const couponDisc = appliedCoupon?.discountRupees ?? 0;
+    const netOrderAmount = Math.max(0, checkoutData.summary.subtotal - couponDisc);
+    const baseGrandBeforeCoupon =
+      checkoutData.summary.grandTotal + (checkoutData.summary.couponDiscount ?? 0);
+    const estGrandBeforeCoins =
+      Math.max(1, baseGrandBeforeCoupon - couponDisc) +
+      (selectedPaymentMethod === 'COD' ? (checkoutData.summary.codFee ?? 0) : 0);
+
     void kickcoinsService
       .getQuote({
-        orderAmount: checkoutData.summary.subtotal,
-        grandTotalBeforeCoins:
-          checkoutData.summary.grandTotal +
-          (selectedPaymentMethod === 'COD' ? (checkoutData.summary.codFee ?? 0) : 0),
+        orderAmount: netOrderAmount,
+        grandTotalBeforeCoins: estGrandBeforeCoins,
+        hasActiveCoupon: Boolean(appliedCoupon),
       })
       .then((q) => {
         if (active) setKickCoinsQuote(q);
@@ -396,7 +463,46 @@ function CheckoutPageContent() {
     return () => {
       active = false;
     };
-  }, [checkoutData?.summary?.subtotal, checkoutData?.summary?.grandTotal, checkoutData?.summary?.codFee, selectedPaymentMethod]);
+  }, [checkoutData?.summary?.subtotal, checkoutData?.summary?.grandTotal, checkoutData?.summary?.couponDiscount, checkoutData?.summary?.codFee, selectedPaymentMethod, appliedCoupon]);
+
+  const handleApplyCouponCode = async (code: string) => {
+    if (!checkoutData?.summary) return { ok: false, error: 'Checkout is still loading.' };
+    setCouponNotice(null);
+    const baseGrandBeforeCoupon =
+      checkoutData.summary.grandTotal +
+      (checkoutData.summary.couponDiscount ?? 0) +
+      (selectedPaymentMethod === 'COD' ? (checkoutData.summary.codFee ?? 0) : 0);
+    try {
+      const res = await couponsService.evaluate({
+        code,
+        orderAmount: checkoutData.summary.subtotal,
+        grandTotalBeforeCoupon: baseGrandBeforeCoupon,
+      });
+      if (res.applied) {
+        setAppliedCoupon(res.applied);
+        setCouponAutoApplied(false);
+        setCouponError(null);
+        setSavedCouponCode(res.applied.code);
+        lastCouponKeyRef.current = `${res.applied.code}:${res.applied.discountPaise}`;
+        setUseKickCoins(false);
+        if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '0');
+        return { ok: true, coupon: res.applied };
+      }
+      setCouponError(res.error || 'This coupon cannot be applied.');
+      return { ok: false, error: res.error || 'This coupon cannot be applied.' };
+    } catch {
+      return { ok: false, error: 'Could not check this coupon right now. Please try again.' };
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponAutoApplied(false);
+    setCouponError(null);
+    setCouponNotice(null);
+    lastCouponKeyRef.current = null;
+    setAutoCouponDismissed(true);
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined' && sessionStorage.getItem('kickcoins_apply') === '1') {
@@ -576,25 +682,36 @@ function CheckoutPageContent() {
       // that already waits for its payment keeps its price.
       if (!pendingOrderId) {
         const latest = await fetchCheckout();
-        const shownTotal = checkoutData?.summary?.grandTotal;
-        if (shownTotal !== undefined && latest.summary.grandTotal !== shownTotal) {
+        const shownSubtotal = checkoutData?.summary?.subtotal;
+        const shownDelivery = checkoutData?.summary?.deliveryFee;
+        const shownExtra = checkoutData?.summary?.extraFeeAmount ?? 0;
+        const changedBase =
+          (shownSubtotal !== undefined && latest.summary.subtotal !== shownSubtotal) ||
+          (shownDelivery !== undefined && latest.summary.deliveryFee !== shownDelivery) ||
+          ((latest.summary.extraFeeAmount ?? 0) !== shownExtra);
+        if (changedBase) {
           setCheckoutData(latest);
           void refreshCart();
           setOrderError(
-            `The total has changed from ₹${shownTotal.toLocaleString('en-IN')} to ₹${latest.summary.grandTotal.toLocaleString('en-IN')} because a price or fee was updated. Please check it and place your order again.`,
+            'Your cart prices or delivery fees were updated. Please review the new total and place your order again.',
           );
           return false;
         }
       }
 
       const cleanUpiId = selectedPaymentMethod === 'UPI' ? (upiId.trim() || 'qr@razorpay') : undefined;
+      const savedCoupon = getSavedCouponCode();
+      const skipAutoApply = !appliedCoupon && !savedCoupon && isAutoCouponDismissed();
 
       const orderPayload: PlaceOrderDto = {
         addressId: selectedAddressId,
         paymentMethod: selectedPaymentMethod,
         deliveryInstructions: deliveryInstructions.trim() || undefined,
         upiId: cleanUpiId,
-        useKickCoins: Boolean(useKickCoins && kickCoinsQuote?.eligible),
+        couponCode: appliedCoupon?.code || undefined,
+        skipAutoApply,
+        hasActiveCoupon: Boolean(appliedCoupon),
+        useKickCoins: Boolean(!appliedCoupon && useKickCoins && kickCoinsQuote?.eligible),
         ...(isBuyNowSession && (checkoutData?.buyNowItem?.productId || buyNowProductId)
           ? {
               buyNowItem: {
@@ -617,6 +734,7 @@ function CheckoutPageContent() {
         setFinalOrderedItems([...(activeItems || [])]);
         setFinalSummary(checkoutData?.summary);
         setPlacedOrder(res);
+        clearCheckoutCouponState();
         dispatchKickCoinsUpdated();
         if (res.scratchCard && res.scratchCard.status === 'UNSCRATCHED') {
           setSuccessScratchCard(res.scratchCard);
@@ -750,6 +868,7 @@ function CheckoutPageContent() {
                   requiresPayment: false,
                   payment: null,
                 });
+                clearCheckoutCouponState();
                 // Cart is cleared server-side only on payment confirmation if standard cart checkout.
                 dispatchKickCoinsUpdated();
                 void kickcoinsService.getCards().then((cards) => {
@@ -1213,6 +1332,16 @@ function CheckoutPageContent() {
                   {receiptDeliveryFee === 0 ? 'FREE' : `+₹${receiptDeliveryFee.toFixed(2)}`}
                 </span>
               </div>
+              {placedOrder.couponDiscount && placedOrder.couponDiscount > 0 && (
+                <div className={styles.receiptFinancialRow}>
+                  <span className={styles.receiptFinancialLabel} style={{ color: '#15803D', fontWeight: 700 }}>
+                    Coupon {placedOrder.couponCode ? `(${placedOrder.couponCode})` : 'Discount'}
+                  </span>
+                  <span className={styles.receiptFinancialValue} style={{ color: '#15803D', fontWeight: 700 }}>
+                    -Rs {formatRsAmount(placedOrder.couponDiscount)}
+                  </span>
+                </div>
+              )}
               {receiptGstAmount > 0 && (
                 <div className={styles.receiptFinancialRow}>
                   <span className={styles.receiptFinancialLabel}>
@@ -1346,10 +1475,31 @@ function CheckoutPageContent() {
     : 0;
   const activeCodFee = (selectedPaymentMethod === 'COD' && rawCodFee > 0) ? rawCodFee : 0;
   const isTaxInclusive = publicSettings?.tax?.taxInclusive ?? false;
-  const taxForTotal = isTaxInclusive ? 0 : gstAmount;
+  const appliedCouponDiscount = appliedCoupon?.discountRupees ?? 0;
+  const serverCouponDeduction = summary?.couponDiscount ?? 0;
+  const effectiveDiscountedSubtotal = Math.max(0, subtotal - appliedCouponDiscount);
+  const adjustedGstAmount =
+    appliedCouponDiscount !== serverCouponDeduction && gstPercentage && gstPercentage > 0 && !isTaxInclusive
+      ? Number(
+          (
+            ((effectiveDiscountedSubtotal + (summary?.gstAppliesToDelivery ? deliveryFee : 0)) *
+              gstPercentage) /
+            100
+          ).toFixed(2),
+        )
+      : gstAmount;
+  const taxForTotal = isTaxInclusive ? 0 : adjustedGstAmount;
   const grandTotal = summary?.grandTotal ?? 0;
-  const effectiveGrandTotalBeforeCoins = (grandTotal > 0 ? grandTotal : (subtotal + deliveryFee + taxForTotal + extraFeeAmount)) + activeCodFee;
-  const appliedCoinDiscount = useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
+  const baseGrandTotalNoCoupon =
+    grandTotal > 0
+      ? grandTotal + serverCouponDeduction + (isTaxInclusive ? 0 : adjustedGstAmount - gstAmount)
+      : subtotal + deliveryFee + taxForTotal + extraFeeAmount;
+  const effectiveGrandTotalBeforeCoins = Math.max(
+    1,
+    Number((baseGrandTotalNoCoupon - appliedCouponDiscount + activeCodFee).toFixed(2)),
+  );
+  const appliedCoinDiscount =
+    !appliedCoupon && useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
   const effectiveGrandTotal = Math.max(1, Number((effectiveGrandTotalBeforeCoins - appliedCoinDiscount).toFixed(2)));
   const totalItemsCount = summary?.itemCount ?? activeItems?.reduce((acc, i) => acc + i.quantity, 0) ?? 0;
 
@@ -2133,8 +2283,8 @@ function CheckoutPageContent() {
                     <span>{isTaxInclusive ? 'Inclusive Tax' : 'Tax / GST'} {gstPercentage ? `(${gstPercentage}%)` : ''}</span>
                     <span className={styles.summaryValueAlt}>
                       {isTaxInclusive
-                        ? `Included (₹${gstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
-                        : `₹${gstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                        ? `Included (₹${adjustedGstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
+                        : `₹${adjustedGstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
                     </span>
                   </div>
                 )}
@@ -2158,6 +2308,14 @@ function CheckoutPageContent() {
                     <span className={styles.summaryValueAlt}>₹{extraFeeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 )}
+                {appliedCouponDiscount > 0 && (
+                  <div className={styles.summaryRowAlt} style={{ color: '#15803D', fontWeight: 700 }}>
+                    <span>Coupon ({appliedCoupon?.code})</span>
+                    <span className={styles.summaryValueAlt} style={{ color: '#15803D' }}>
+                      -Rs {formatRsAmount(appliedCouponDiscount)}
+                    </span>
+                  </div>
+                )}
                 {appliedCoinDiscount > 0 && (
                   <div className={styles.summaryRowAlt} style={{ color: '#15803D', fontWeight: 700 }}>
                     <span>KickCoins discount</span>
@@ -2168,10 +2326,29 @@ function CheckoutPageContent() {
                 )}
               </div>
 
+              {/* Coupon Card */}
+              <CouponCard
+                isAuthenticated={true}
+                orderAmount={subtotal}
+                grandTotalBeforeCoupon={baseGrandTotalNoCoupon + activeCodFee}
+                appliedCoupon={appliedCoupon}
+                autoApplied={couponAutoApplied}
+                notice={couponNotice}
+                error={couponError}
+                onApplyCode={handleApplyCouponCode}
+                onRemove={handleRemoveCoupon}
+              />
+
               {/* KickCoins Box */}
               <KickCoinsBox
                 quote={kickCoinsQuote}
-                checked={useKickCoins}
+                checked={!appliedCoupon && useKickCoins}
+                hasActiveCoupon={Boolean(appliedCoupon)}
+                onReplaceCouponWithCoins={() => {
+                  handleRemoveCoupon();
+                  setUseKickCoins(true);
+                  if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '1');
+                }}
                 onChange={(next) => {
                   setUseKickCoins(next);
                   if (typeof window !== 'undefined') {
@@ -2180,54 +2357,14 @@ function CheckoutPageContent() {
                 }}
               />
 
-              {/* Promo Code Section */}
-              <div className={styles.promoContainerAlt}>
-                <div
-                  className={styles.promoHeaderAlt}
-                  onClick={() => setIsPromoOpen(!isPromoOpen)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-                      <line x1="7" y1="7" x2="7.01" y2="7" />
-                    </svg>
-                    Have a coupon code?
-                  </div>
-                  <ChevronDown
-                    size={16}
-                    color="#888"
-                    style={{
-                      transform: isPromoOpen ? 'rotate(180deg)' : 'none',
-                      transition: 'transform 0.2s',
-                    }}
-                  />
-                </div>
-                {isPromoOpen && (
-                  <div className={styles.promoInputWrapperAlt}>
-                    <input type="text" className={styles.promoInputAlt} placeholder="Enter coupon code" />
-                    <button type="button" className={styles.promoBtnAlt}>
-                      Apply
-                    </button>
-                  </div>
-                )}
-              </div>
-
               {/* Grand Total Row */}
               <div className={styles.totalRowAlt}>
                 <span className={styles.totalLabelAlt}>
                   Grand Total <span style={{ fontSize: '0.75rem', fontWeight: 'normal', color: '#888' }}>(incl. taxes)</span>
                 </span>
-                <span>₹{effectiveGrandTotal.toLocaleString()}</span>
+                <span>
+                  ₹{effectiveGrandTotal.toLocaleString('en-IN', { minimumFractionDigits: effectiveGrandTotal % 1 ? 2 : 0, maximumFractionDigits: 2 })}
+                </span>
               </div>
 
               <div className={styles.sslFooter}>

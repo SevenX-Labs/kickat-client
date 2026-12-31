@@ -3,6 +3,17 @@
 import { useEffect, useState } from 'react';
 import KickCoinsBox from '@/components/kickcoins/KickCoinsBox';
 import { KickCoinsQuote, kickcoinsService } from '@/services/kickcoinsService';
+import CouponCard from '@/components/coupons/CouponCard';
+import {
+  CouponHint,
+  CustomerCoupon,
+  couponsService,
+  formatRsAmount,
+  getSavedCouponCode,
+  isAutoCouponDismissed,
+  setAutoCouponDismissed,
+  setSavedCouponCode,
+} from '@/services/couponsService';
 import Image from 'next/image';
 import SafeImage from '@/components/ui/SafeImage';
 import Link from 'next/link';
@@ -71,6 +82,12 @@ export default function CartPage() {
   const grandTotal = summary?.grandTotal ?? summary?.totalAmount ?? summary?.total ?? (subtotal + taxForTotal + deliveryFee + platformFee);
   const [kickCoinsQuote, setKickCoinsQuote] = useState<KickCoinsQuote | null>(null);
   const [useKickCoins, setUseKickCoins] = useState<boolean>(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<CustomerCoupon | null>(null);
+  const [couponAutoApplied, setCouponAutoApplied] = useState<boolean>(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponNotice, setCouponNotice] = useState<string | null>(null);
+  const [guestCouponHint, setGuestCouponHint] = useState<CouponHint | null>(null);
+  const [prevCouponKey, setPrevCouponKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -79,13 +96,90 @@ export default function CartPage() {
   }, []);
 
   useEffect(() => {
+    if (isAuthenticated) {
+      setGuestCouponHint(null);
+      return;
+    }
+    let active = true;
+    void couponsService
+      .getPublicHints()
+      .then((hints) => {
+        if (active) setGuestCouponHint(hints[0] || null);
+      })
+      .catch(() => {
+        if (active) setGuestCouponHint(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (!isAuthenticated || subtotal <= 0) {
+      setAppliedCoupon(null);
+      setCouponAutoApplied(false);
+      return;
+    }
+    let active = true;
+    const savedCode = getSavedCouponCode();
+    const skipAuto = !savedCode && isAutoCouponDismissed();
+    void couponsService
+      .evaluate({
+        code: savedCode || undefined,
+        orderAmount: subtotal,
+        grandTotalBeforeCoupon: grandTotal,
+        skipAutoApply: skipAuto,
+      })
+      .then((res) => {
+        if (!active) return;
+        const nextKey = res.applied ? `${res.applied.code}:${res.applied.discountPaise}` : null;
+        if (prevCouponKey && prevCouponKey !== nextKey) {
+          if (!res.applied && savedCode) {
+            setCouponNotice(res.error || `Coupon ${savedCode} no longer applies to your updated cart.`);
+            setSavedCouponCode(null);
+          } else if (res.applied) {
+            setCouponNotice(`Cart updated — ${res.applied.code} now saves Rs ${formatRsAmount(res.applied.discountRupees)}.`);
+          }
+        }
+        setPrevCouponKey(nextKey);
+        setAppliedCoupon(res.applied);
+        setCouponAutoApplied(Boolean(res.autoApplied));
+        setCouponError(res.applied ? null : (savedCode ? res.error : null));
+        if (res.applied && useKickCoins) {
+          setUseKickCoins(false);
+          if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '0');
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, subtotal, grandTotal]);
+
+  const appliedCouponDiscount = appliedCoupon ? appliedCoupon.discountRupees : 0;
+  const discountedSubtotal = Math.max(0, subtotal - appliedCouponDiscount);
+  const adjustedTaxForTotal =
+    appliedCouponDiscount > 0 && isTaxEnabled && !isTaxInclusive && gstRate > 0
+      ? Number(((discountedSubtotal + ((summary as any)?.gstAppliesToDelivery ? deliveryFee : 0)) * gstRate).toFixed(2))
+      : taxForTotal;
+  const grandTotalAfterCoupon =
+    appliedCouponDiscount > 0
+      ? Math.max(1, Number((discountedSubtotal + adjustedTaxForTotal + deliveryFee + platformFee).toFixed(2)))
+      : grandTotal;
+
+  useEffect(() => {
     if (!isAuthenticated || subtotal <= 0) {
       setKickCoinsQuote(null);
       return;
     }
     let active = true;
     void kickcoinsService
-      .getQuote({ orderAmount: subtotal, grandTotalBeforeCoins: grandTotal })
+      .getQuote({
+        orderAmount: discountedSubtotal,
+        grandTotalBeforeCoins: grandTotalAfterCoupon,
+        hasActiveCoupon: Boolean(appliedCoupon),
+      })
       .then((q) => {
         if (active) setKickCoinsQuote(q);
       })
@@ -95,10 +189,47 @@ export default function CartPage() {
     return () => {
       active = false;
     };
-  }, [isAuthenticated, subtotal, grandTotal]);
+  }, [isAuthenticated, subtotal, discountedSubtotal, grandTotalAfterCoupon, appliedCoupon]);
 
-  const appliedCoinDiscount = useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
-  const displayGrandTotal = Math.max(1, Number((grandTotal - appliedCoinDiscount).toFixed(2)));
+  const handleApplyCouponCode = async (code: string) => {
+    setCouponNotice(null);
+    try {
+      const res = await couponsService.evaluate({
+        code,
+        orderAmount: subtotal,
+        grandTotalBeforeCoupon: grandTotal,
+      });
+      if (res.applied) {
+        setAppliedCoupon(res.applied);
+        setCouponAutoApplied(false);
+        setCouponError(null);
+        setSavedCouponCode(res.applied.code);
+        setPrevCouponKey(`${res.applied.code}:${res.applied.discountPaise}`);
+        if (useKickCoins) {
+          setUseKickCoins(false);
+          if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '0');
+        }
+        return { ok: true, coupon: res.applied };
+      }
+      setCouponError(res.error || 'This coupon cannot be applied.');
+      return { ok: false, error: res.error || 'This coupon cannot be applied.' };
+    } catch {
+      return { ok: false, error: 'Could not check this coupon right now. Please try again.' };
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponAutoApplied(false);
+    setCouponError(null);
+    setCouponNotice(null);
+    setPrevCouponKey(null);
+    setAutoCouponDismissed(true);
+  };
+
+  const appliedCoinDiscount =
+    !appliedCoupon && useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
+  const displayGrandTotal = Math.max(1, Number((grandTotalAfterCoupon - appliedCoinDiscount).toFixed(2)));
 
   const handleCheckout = () => {
     if (!isAuthenticated) {
@@ -353,6 +484,13 @@ export default function CartPage() {
               </div>
             )}
 
+            {appliedCouponDiscount > 0 && (
+              <div className={styles.summaryRow} style={{ color: '#15803D', fontWeight: 700 }}>
+                <span>Coupon ({appliedCoupon?.code})</span>
+                <span>-Rs {formatRsAmount(appliedCouponDiscount)}</span>
+              </div>
+            )}
+
             {appliedCoinDiscount > 0 && (
               <div className={styles.summaryRow} style={{ color: '#15803D', fontWeight: 700 }}>
                 <span>KickCoins discount</span>
@@ -360,9 +498,28 @@ export default function CartPage() {
               </div>
             )}
 
+            <CouponCard
+              isAuthenticated={isAuthenticated}
+              orderAmount={subtotal}
+              grandTotalBeforeCoupon={grandTotal}
+              appliedCoupon={appliedCoupon}
+              autoApplied={couponAutoApplied}
+              guestHint={guestCouponHint}
+              notice={couponNotice}
+              error={couponError}
+              onApplyCode={handleApplyCouponCode}
+              onRemove={handleRemoveCoupon}
+            />
+
             <KickCoinsBox
               quote={kickCoinsQuote}
-              checked={useKickCoins}
+              checked={!appliedCoupon && useKickCoins}
+              hasActiveCoupon={Boolean(appliedCoupon)}
+              onReplaceCouponWithCoins={() => {
+                handleRemoveCoupon();
+                setUseKickCoins(true);
+                if (typeof window !== 'undefined') sessionStorage.setItem('kickcoins_apply', '1');
+              }}
               onChange={(next) => {
                 setUseKickCoins(next);
                 if (typeof window !== 'undefined') {
