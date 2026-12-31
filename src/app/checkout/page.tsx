@@ -38,7 +38,6 @@ import {
   QrCode,
   Copy,
   CheckCheck,
-  Printer,
   Receipt,
   FileText,
   Download,
@@ -932,12 +931,6 @@ function CheckoutPageContent() {
       }
     };
 
-    const handlePrintReceipt = () => {
-      if (typeof window !== 'undefined') {
-        window.print();
-      }
-    };
-
     return (
       <main className={styles.container}>
         <div className={styles.successWrapper}>
@@ -1247,30 +1240,6 @@ function CheckoutPageContent() {
             <Link href={`/orders/${placedOrder.orderId || placedOrder.orderNumber}`} className={styles.primarySuccessBtn}>
               <Package size={20} /> View Order Details & Tracking <ArrowRight size={20} />
             </Link>
-            <div className={styles.secondaryActionsRow}>
-              <button
-                type="button"
-                onClick={handleDownloadInvoicePdf}
-                disabled={isDownloadingPdf}
-                className={styles.outlineBtnAlt}
-              >
-                {isDownloadingPdf ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" /> Generating PDF...
-                  </>
-                ) : (
-                  <>
-                    <Download size={16} /> Download Invoice PDF
-                  </>
-                )}
-              </button>
-              <button type="button" onClick={handlePrintReceipt} className={styles.outlineBtnAlt}>
-                <Printer size={16} /> Print Receipt
-              </button>
-              <Link href="/shop" className={styles.outlineBtnAlt}>
-                <ShoppingBag size={16} /> Continue Shopping
-              </Link>
-            </div>
           </div>
 
           <div className={styles.successFooter}>
