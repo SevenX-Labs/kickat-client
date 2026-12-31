@@ -21,14 +21,25 @@ export function FAQ() {
     }
   }
 
+  const returnWindowDays =
+    typeof delivery?.returnWindowDays === 'number' && delivery.returnWindowDays > 0
+      ? delivery.returnWindowDays
+      : null;
+
   const faqs = [
     {
       question: "What is your shipping policy?",
       answer: shippingAnswer,
     },
     {
-      question: "Can I return open pet food if my pet doesn't like it?",
-      answer: "Yes! We have a 100% Satisfaction Guarantee. If your pet turns their nose up at a new food, you can return the open bag within 14 days for a full store credit to try something else."
+      question: "When can I cancel my order?",
+      answer: "You can cancel your order until it is out for delivery, with no cancellation fee. Before pickup (Placed, Processing, or Packed), your order is cancelled once the courier confirms and online payments are refunded to your original payment method. If the courier has already picked up your parcel (Shipped), cancelling starts a return request with the courier — your refund begins once the parcel returns to us, and if the courier still comes, please refuse it. Once an order is Out for Delivery, it cannot be cancelled online, but you can refuse it at the door (online payments are refunded after the parcel returns). For Cash on Delivery (COD) orders, no online refund is needed."
+    },
+    {
+      question: "What is your return policy?",
+      answer: returnWindowDays
+        ? `Eligible items (such as leashes, collars, harnesses, toys, grooming tools, and feeders) can be returned within ${returnWindowDays} day${returnWindowDays === 1 ? '' : 's'} of delivery. For hygiene and safety, pet food, treats, chews, shampoos, dry baths, and aquarium liquid medicines are non-returnable. After a delivered order passes warehouse quality check (QC), online payment refunds go to your original payment method and COD refunds are transferred via bank/UPI.`
+        : "Eligible items (such as leashes, collars, harnesses, toys, grooming tools, and feeders) can be returned within the active return window after delivery. For hygiene and safety, pet food, treats, chews, shampoos, dry baths, and aquarium liquid medicines are non-returnable. After a delivered order passes warehouse quality check (QC), online payment refunds go to your original payment method and COD refunds are transferred via bank/UPI."
     },
     {
       question: "How do I track my order?",
@@ -38,10 +49,6 @@ export function FAQ() {
       question: "Are your grooming products safe for sensitive skin?",
       answer: "Absolutely. All KickAt grooming products are formulated with natural, hypoallergenic ingredients specifically designed to be gentle on sensitive pet skin. We never use harsh chemicals or artificial parabens."
     },
-    {
-      question: "Do you offer subscription discounts?",
-      answer: "Yes! When you subscribe to regular deliveries for food or treats, you save 15% on every order. You can easily skip, pause, or cancel your subscription at any time from your account dashboard."
-    }
   ];
 
   const toggleAccordion = (index: number) => {

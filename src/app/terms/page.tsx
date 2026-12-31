@@ -51,6 +51,30 @@ export default function TermsPage() {
             You are responsible for maintaining the confidentiality of your account password and restricting access to your device. KickAt reserves the right to cancel orders or terminate accounts if unauthorized activity is suspected.
           </p>
         </section>
+
+        <section style={{ background: '#F9FAFB', padding: '1.5rem', borderRadius: '16px', border: '1px solid #E5E7EB' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+            <FileCheck size={20} color="#111C24" />
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#111C24' }}>4. Cancellations, Returns & Refunds</h2>
+          </div>
+          <ul style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', color: '#4B5563', fontSize: '0.95rem', paddingLeft: '1.25rem', margin: 0 }}>
+            <li>
+              <strong>Before pickup (Pending, Placed, Processing, Packed):</strong> Orders can be cancelled with no cancellation fee. If a courier booking already exists, we confirm cancellation with the courier first before completing the cancellation and refunding online payments.
+            </li>
+            <li>
+              <strong>After pickup (Shipped):</strong> Cancellation starts a return request with the courier without requiring approval. Online payment refunds begin once the parcel returns to our warehouse. If the courier still arrives, please refuse the delivery.
+            </li>
+            <li>
+              <strong>Out for Delivery:</strong> Online cancellation is no longer available. You may refuse the parcel at your doorstep; online payments are refunded after the parcel returns to us.
+            </li>
+            <li>
+              <strong>Delivered orders:</strong> Eligible returnable products may be returned within the active return window configured on our store. For hygiene and safety, pet food, treats, chews, shampoos, dry baths, and aquarium liquid medicines are non-returnable.
+            </li>
+            <li>
+              <strong>Cash on Delivery (COD):</strong> No cancellation fee applies and no online refund is needed for cancelled COD orders. Refunds for eligible delivered COD returns are processed via bank/UPI after warehouse quality check.
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
   );
