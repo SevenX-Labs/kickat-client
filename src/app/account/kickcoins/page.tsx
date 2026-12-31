@@ -26,9 +26,22 @@ const ScratchCardModal = dynamic(
 );
 
 type HistoryFilter = 'all' | 'earned' | 'used' | 'expired';
+type RewardTab = 'all' | 'waiting' | 'revealed';
+
+function getCardStatusBadge(card: PublicScratchCard): { label: string; bg: string; color: string } {
+  if (card.status === 'UNSCRATCHED') return { label: 'Ready to scratch', bg: '#FEF3C7', color: '#B45309' };
+  if (card.status === 'EXPIRED') return { label: 'Card expired', bg: '#F1F5F9', color: '#64748B' };
+  if (card.status === 'REVOKED' || card.coinStatus === 'REVOKED') return { label: 'Removed', bg: '#FEF2F2', color: '#991B1B' };
+  if (card.coinStatus === 'USABLE') return { label: 'Ready to use', bg: '#ECFDF5', color: '#15803D' };
+  if (card.coinStatus === 'LOCKED') return { label: 'Locked (return window)', bg: '#EFF6FF', color: '#1D4ED8' };
+  if (card.coinStatus === 'EXPIRED') return { label: 'Expired', bg: '#F1F5F9', color: '#64748B' };
+  return { label: 'Pending delivery', bg: '#FFF7ED', color: '#C2410C' };
+}
 
 export default function KickCoinsAccountPage() {
   const [summary, setSummary] = useState<KickCoinsSummary | null>(null);
+  const [allCards, setAllCards] = useState<PublicScratchCard[]>([]);
+  const [rewardTab, setRewardTab] = useState<RewardTab>('all');
   const [history, setHistory] = useState<KickCoinsHistoryItem[]>([]);
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [loading, setLoading] = useState(true);
@@ -39,8 +52,12 @@ export default function KickCoinsAccountPage() {
   const loadSummary = useCallback(async () => {
     setError(null);
     try {
-      const res = await kickcoinsService.getSummary();
+      const [res, cardsRes] = await Promise.all([
+        kickcoinsService.getSummary(),
+        kickcoinsService.getCards().catch(() => [] as PublicScratchCard[]),
+      ]);
       setSummary(res);
+      setAllCards(cardsRes.length > 0 ? cardsRes : res.unscratchedCards || []);
     } catch {
       setError('Could not load your KickCoins right now. Please try again.');
     } finally {
@@ -220,56 +237,256 @@ export default function KickCoinsAccountPage() {
         </div>
       )}
 
-      {/* Unscratched Cards */}
-      {cards.length > 0 && (
-        <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#111C24' }}>
-            Scratch cards waiting ({cards.length})
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
-            {cards.map((card) => (
+      {/* Always-visible Rewards & Scratch Cards Section */}
+      {(() => {
+        const waitingCards = allCards.filter((c) => c.status === 'UNSCRATCHED');
+        const revealedCards = allCards.filter((c) => c.status !== 'UNSCRATCHED');
+        const sortedAll = [...waitingCards, ...revealedCards];
+        const displayedCards =
+          rewardTab === 'waiting'
+            ? waitingCards
+            : rewardTab === 'revealed'
+              ? revealedCards
+              : sortedAll;
+
+        return (
+          <section
+            aria-label="Rewards and scratch cards"
+            style={{
+              borderRadius: 18,
+              padding: 16,
+              background: '#FFFFFF',
+              border: '1px solid #EFE7DA',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Sparkles size={18} color="#F99205" />
+                <h2 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#111C24' }}>
+                  Rewards &amp; Scratch Cards
+                </h2>
+                {waitingCards.length > 0 && (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      background: '#FEF3C7',
+                      color: '#B45309',
+                    }}
+                  >
+                    {waitingCards.length} waiting
+                  </span>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {(
+                  [
+                    { id: 'all', label: `All (${allCards.length})` },
+                    { id: 'waiting', label: `Waiting (${waitingCards.length})` },
+                    { id: 'revealed', label: `Revealed (${revealedCards.length})` },
+                  ] as const
+                ).map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setRewardTab(t.id)}
+                    style={{
+                      minHeight: 34,
+                      padding: '5px 11px',
+                      borderRadius: 999,
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: rewardTab === t.id ? '1px solid #F99205' : '1px solid #E2D8C7',
+                      background: rewardTab === t.id ? '#FFF5E0' : '#FFFFFF',
+                      color: rewardTab === t.id ? '#B45309' : '#475569',
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {displayedCards.length === 0 ? (
               <div
-                key={card.id}
                 style={{
                   borderRadius: 16,
-                  padding: 16,
-                  background: 'linear-gradient(145deg, #FFF5DB 0%, #FFE2A3 100%)',
-                  border: '1.5px solid #F6C36B',
+                  padding: '24px 16px',
+                  background: '#FAF7F2',
+                  border: '1px dashed #E5D4B8',
+                  textAlign: 'center',
                   display: 'flex',
                   flexDirection: 'column',
+                  alignItems: 'center',
                   gap: 8,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <KickCoinIcon size={26} />
-                  <span style={{ fontWeight: 800, color: '#111C24', fontSize: '0.95rem' }}>
-                    KickCoins Scratch Card
-                  </span>
+                <KickCoinIcon size={40} />
+                <div style={{ fontWeight: 700, color: '#111C24', fontSize: '0.94rem' }}>
+                  {rewardTab === 'waiting'
+                    ? 'No scratch cards waiting'
+                    : rewardTab === 'revealed'
+                      ? 'No revealed cards yet'
+                      : 'Your scratch cards will appear here'}
                 </div>
-                <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#7C4A03' }}>
-                  {card.daysLeft === 1 ? '1 day left' : `${card.daysLeft} days left`} to scratch
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveCard(card)}
-                  style={{
-                    minHeight: 44,
-                    borderRadius: 12,
-                    border: 'none',
-                    background: '#F99205',
-                    color: '#FFFFFF',
-                    fontWeight: 700,
-                    fontSize: '0.9rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Scratch now
-                </button>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748B', maxWidth: 360 }}>
+                  {switchedOff
+                    ? 'KickCoins is currently paused. Existing cards and coins remain safely saved here.'
+                    : 'Place an eligible order to receive a scratch card and start collecting KickCoins.'}
+                </p>
+                {!switchedOff && (
+                  <Link
+                    href="/shop"
+                    style={{
+                      marginTop: 4,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      minHeight: 40,
+                      padding: '8px 18px',
+                      borderRadius: 12,
+                      background: '#F99205',
+                      color: '#FFFFFF',
+                      fontWeight: 700,
+                      fontSize: '0.86rem',
+                      textDecoration: 'none',
+                    }}
+                  >
+                    <ShoppingBag size={16} /> Shop now
+                  </Link>
+                )}
               </div>
-            ))}
-          </div>
-        </section>
-      )}
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))', gap: 12 }}>
+                {displayedCards.map((card) => {
+                  const isWaiting = card.status === 'UNSCRATCHED';
+                  const isTopCard = card.status === 'SCRATCHED' && (card.coinsAmount ?? 0) >= 1000;
+                  const badge = getCardStatusBadge(card);
+
+                  if (isWaiting) {
+                    return (
+                      <div
+                        key={card.id}
+                        style={{
+                          borderRadius: 18,
+                          padding: 16,
+                          background: 'linear-gradient(145deg, #FFD46F 0%, #F99205 60%, #D97200 100%)',
+                          border: '1.5px solid #E08304',
+                          boxShadow: '0 8px 20px rgba(249, 146, 5, 0.22)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          color: '#FFFFFF',
+                          minHeight: 168,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                          <KickCoinIcon size={30} />
+                          <span style={{ fontSize: '0.72rem', fontWeight: 700, background: 'rgba(17,28,36,0.22)', padding: '3px 8px', borderRadius: 999 }}>
+                            {card.daysLeft === 1 ? '1 day left' : `${card.daysLeft}d left`}
+                          </span>
+                        </div>
+                        <div>
+                          <div style={{ fontFamily: 'var(--font-fraunces), Georgia, serif', fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.2 }}>
+                            KickCoins Scratch Card
+                          </div>
+                          <div style={{ fontSize: '0.76rem', opacity: 0.92, marginTop: 3 }}>
+                            Tap to scratch &amp; reveal
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveCard(card)}
+                          style={{
+                            minHeight: 40,
+                            borderRadius: 11,
+                            border: 'none',
+                            background: '#111C24',
+                            color: '#FFFFFF',
+                            fontWeight: 700,
+                            fontSize: '0.84rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Scratch now
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  const isMuted = card.status === 'EXPIRED' || card.status === 'REVOKED' || card.coinStatus === 'REVOKED';
+                  return (
+                    <div
+                      key={card.id}
+                      style={{
+                        borderRadius: 18,
+                        padding: 16,
+                        background: isTopCard
+                          ? 'linear-gradient(155deg, #FFFDF4 0%, #FFE6A3 100%)'
+                          : isMuted
+                            ? '#F8FAFC'
+                            : '#FFFBF5',
+                        border: isTopCard
+                          ? '1.5px solid #D97706'
+                          : isMuted
+                            ? '1px solid #E2E8F0'
+                            : '1px solid #EFE7DA',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        minHeight: 168,
+                        opacity: isMuted ? 0.78 : 1,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <KickCoinIcon size={28} glow={isTopCard} />
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 800,
+                            padding: '3px 8px',
+                            borderRadius: 999,
+                            background: badge.bg,
+                            color: badge.color,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {badge.label}
+                        </span>
+                      </div>
+                      <div>
+                        {card.coinsAmount !== null ? (
+                          <div style={{ fontFamily: 'var(--font-fraunces), Georgia, serif', fontWeight: 800, fontSize: '1.15rem', color: '#111C24' }}>
+                            {card.coinsAmount.toLocaleString('en-IN')} KickCoins
+                          </div>
+                        ) : (
+                          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: '#64748B' }}>
+                            Unopened Card
+                          </div>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: '#64748B' }}>
+                        {card.scratchedAt
+                          ? `Scratched ${new Date(card.scratchedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`
+                          : `Issued ${new Date(card.issuedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        );
+      })()}
 
       {/* How it works */}
       <section
@@ -322,41 +539,7 @@ export default function KickCoinsAccountPage() {
         </div>
       </section>
 
-      {/* Empty State */}
-      {usable === 0 && pendingTotal === 0 && cards.length === 0 && history.length === 0 && (
-        <div
-          style={{
-            borderRadius: 18,
-            padding: '28px 20px',
-            background: '#FFFFFF',
-            border: '1px solid #EFE7DA',
-            textAlign: 'center',
-          }}
-        >
-          <KickCoinIcon size={46} />
-          <h3 style={{ margin: '10px 0 4px', color: '#111C24' }}>No KickCoins yet</h3>
-          <p style={{ margin: '0 0 14px', color: '#64748B', fontSize: '0.9rem' }}>
-            Place an order to receive a scratch card and start saving on your next purchase.
-          </p>
-          <Link
-            href="/shop"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              minHeight: 44,
-              padding: '10px 20px',
-              borderRadius: 12,
-              background: '#F99205',
-              color: '#FFFFFF',
-              fontWeight: 700,
-              textDecoration: 'none',
-            }}
-          >
-            <ShoppingBag size={17} /> Shop now
-          </Link>
-        </div>
-      )}
+      {/* Removed duplicate empty state — Rewards & Scratch Cards section above handles empty cards cleanly */}
 
       {/* History */}
       <section

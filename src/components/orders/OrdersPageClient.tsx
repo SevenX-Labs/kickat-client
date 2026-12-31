@@ -189,12 +189,19 @@ export default function OrdersPageClient({ showBackToAccount = false }: OrdersPa
               image: item.imageUrl || item.image || '/hero-products/dog_food.png',
               brand: item.brand,
             })),
-            timeline: [
-              { step: 'Placed', date: formatDate(o.createdAt), done: true },
-              { step: 'Packed', date: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) },
-              { step: 'Shipped', date: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) },
-              { step: 'Delivered', date: rawStatus === 'DELIVERED' ? formatDate(o.updatedAt || o.createdAt) : '', done: rawStatus === 'DELIVERED' },
-            ],
+            timeline: rawStatus === 'CANCELLED'
+              ? [
+                  { step: 'Placed', date: formatDate(o.createdAt), done: true, cancelled: false },
+                  { step: 'Packed', date: '', done: false, cancelled: false },
+                  { step: 'Shipped', date: '', done: false, cancelled: false },
+                  { step: 'Cancelled', date: formatDate(o.cancelledAt || o.updatedAt || o.createdAt), done: false, cancelled: true },
+                ]
+              : [
+                  { step: 'Placed', date: formatDate(o.createdAt), done: true, cancelled: false },
+                  { step: 'Packed', date: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus), cancelled: false },
+                  { step: 'Shipped', date: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus), cancelled: false },
+                  { step: 'Delivered', date: rawStatus === 'DELIVERED' ? formatDate(o.updatedAt || o.createdAt) : '', done: rawStatus === 'DELIVERED', cancelled: false },
+                ],
           };
         });
         setOrders(formatted);

@@ -8,7 +8,6 @@ import KickCoinIcon from './KickCoinIcon';
 import styles from './KickCoins.module.css';
 import {
   PublicScratchCard,
-  formatCoinsLabel,
   kickcoinsService,
 } from '@/services/kickcoinsService';
 
@@ -325,7 +324,7 @@ export default function ScratchCardModal({
 
           <h2 id="kickcoin-scratch-title" className={styles.title}>
             {revealed
-              ? `You got ${formatCoinsLabel(awardCoins)}!`
+              ? `You got ${awardCoins.toLocaleString('en-IN')} KickCoins!`
               : "You've got a scratch card!"}
           </h2>
 
@@ -345,14 +344,9 @@ export default function ScratchCardModal({
                 className={revealed ? styles.coinPop : undefined}
               />
               {revealed && (
-                <>
-                  <div className={styles.revealCoins}>
-                    {displayCoins.toLocaleString('en-IN')} KickCoins
-                  </div>
-                  <div className={styles.revealRupees}>
-                    (Rs {(displayCoins / 10).toFixed(displayCoins % 10 === 0 ? 0 : 1)})
-                  </div>
-                </>
+                <div className={styles.revealCoins}>
+                  {displayCoins.toLocaleString('en-IN')} KickCoins
+                </div>
               )}
             </div>
 

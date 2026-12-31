@@ -321,6 +321,18 @@
   border-color: var(--acc-success);
   color: #fff;
 }
+.timelineStep.cancelledDot .timelineDot {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #fff;
+}
+.timelineStep.cancelledDot .stepTitle {
+  color: #DC2626;
+  font-weight: 700;
+}
+.timelineStep.cancelledDot .stepDate {
+  color: #B91C1C;
+}
 .timelineTextCol {
   display: flex;
   flex-direction: column;
@@ -347,6 +359,9 @@
 }
 .timelineStep.done .timelineLine {
   background: var(--acc-success);
+}
+.timelineStep.cancelledLine .timelineLine {
+  background: #DC2626;
 }
 .timelineStep:last-child .timelineLine {
   display: none;

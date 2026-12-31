@@ -114,12 +114,19 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
               image: item.imageUrl || item.image || '/hero-products/dog_food.png',
               brand: item.brand,
             })),
-            timeline: [
-              { step: 'Placed', date: formatDate(o.createdAt), done: true },
-              { step: 'Packed', date: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) },
-              { step: 'Shipped', date: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) },
-              { step: 'Delivered', date: rawStatus === 'DELIVERED' ? formatDate(o.updatedAt || o.createdAt) : '', done: rawStatus === 'DELIVERED' },
-            ],
+            timeline: rawStatus === 'CANCELLED'
+              ? [
+                  { step: 'Placed', date: formatDate(o.createdAt), done: true, cancelled: false },
+                  { step: 'Packed', date: '', done: false, cancelled: false },
+                  { step: 'Shipped', date: '', done: false, cancelled: false },
+                  { step: 'Cancelled', date: formatDate(o.cancelledAt || o.updatedAt || o.createdAt), done: false, cancelled: true },
+                ]
+              : [
+                  { step: 'Placed', date: formatDate(o.createdAt), done: true, cancelled: false },
+                  { step: 'Packed', date: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus), cancelled: false },
+                  { step: 'Shipped', date: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus) ? formatDate(o.createdAt) : '', done: ['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'].includes(rawStatus), cancelled: false },
+                  { step: 'Delivered', date: rawStatus === 'DELIVERED' ? formatDate(o.updatedAt || o.createdAt) : '', done: rawStatus === 'DELIVERED', cancelled: false },
+                ],
           };
         });
         setOrders(formatted);
@@ -357,8 +364,14 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                   {/* Expandable Timeline Dropdown */}
                   <div className={styles.orderTimelineWrap}>
                     <button type="button" className={styles.timelineToggle} onClick={() => toggleExpanded(order.id)}>
-                      <CheckCircle2 size={16} color="var(--acc-success, #16A34A)" />
-                      <span>{order.rawStatus === 'OUT_FOR_DELIVERY' ? 'Out for delivery' : order.status} on {order.date}</span>
+                      {order.rawStatus === 'CANCELLED' ? (
+                        <XCircle size={16} color="#DC2626" />
+                      ) : (
+                        <CheckCircle2 size={16} color="var(--acc-success, #16A34A)" />
+                      )}
+                      <span style={order.rawStatus === 'CANCELLED' ? { color: '#DC2626' } : undefined}>
+                        {order.rawStatus === 'OUT_FOR_DELIVERY' ? 'Out for delivery' : order.status} on {order.rawStatus === 'CANCELLED' ? (order.cancelledAt ? formatDate(order.cancelledAt) : order.date) : order.date}
+                      </span>
                       <ChevronDown
                         size={16}
                         className={`${styles.timelineChevron} ${expandedOrders.has(order.id) ? styles.timelineChevronOpen : ''}`}
@@ -366,18 +379,38 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                     </button>
                     {expandedOrders.has(order.id) && (
                       <div className={styles.orderTimeline}>
-                        {order.timeline.map((t: any, idx: number) => (
-                          <div key={t.step} className={`${styles.timelineStep} ${t.done ? styles.done : ''}`}>
-                            <div className={styles.timelineDot}>
-                              {t.done ? <Check size={12} strokeWidth={3} /> : <div className={styles.innerDot} />}
+                        {order.timeline.map((t: any, idx: number) => {
+                          const isNextCancelled = Boolean(order.timeline[idx + 1]?.cancelled);
+                          const isCancelledOrder = order.rawStatus === 'CANCELLED';
+                          const stepClass = [
+                            styles.timelineStep,
+                            t.done ? styles.done : '',
+                            t.cancelled ? styles.cancelledDot : '',
+                            isNextCancelled || (isCancelledOrder && idx < order.timeline.length - 1)
+                              ? styles.cancelledLine
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
+                          return (
+                            <div key={t.step} className={stepClass}>
+                              <div className={styles.timelineDot}>
+                                {t.cancelled ? (
+                                  <X size={12} strokeWidth={3} />
+                                ) : t.done ? (
+                                  <Check size={12} strokeWidth={3} />
+                                ) : (
+                                  <div className={styles.innerDot} />
+                                )}
+                              </div>
+                              <div className={styles.timelineTextCol}>
+                                <span className={styles.stepTitle}>{t.step}</span>
+                                <span className={styles.stepDate}>{t.date}</span>
+                              </div>
+                              {idx < order.timeline.length - 1 && <div className={styles.timelineLine} />}
                             </div>
-                            <div className={styles.timelineTextCol}>
-                              <span className={styles.stepTitle}>{t.step}</span>
-                              <span className={styles.stepDate}>{t.date}</span>
-                            </div>
-                            {idx < order.timeline.length - 1 && <div className={styles.timelineLine} />}
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
