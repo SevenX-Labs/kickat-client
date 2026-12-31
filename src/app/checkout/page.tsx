@@ -1503,6 +1503,29 @@ function CheckoutPageContent() {
   const effectiveGrandTotal = Math.max(1, Number((effectiveGrandTotalBeforeCoins - appliedCoinDiscount).toFixed(2)));
   const totalItemsCount = summary?.itemCount ?? activeItems?.reduce((acc, i) => acc + i.quantity, 0) ?? 0;
 
+  const formatMoney = (val: number) =>
+    val.toLocaleString('en-IN', {
+      minimumFractionDigits: val % 1 !== 0 ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
+
+  // Real MRP & Discount on MRP calculation (works for both Buy Now and Cart checkout)
+  const computedMrpTotal = (activeItems || []).reduce((acc, item) => {
+    const vipP = user?.isVip ? (item.variant?.vipPrice ?? item.product?.vipPrice) : null;
+    const unitSell =
+      (item as any).unitPrice ??
+      (vipP && vipP > 0
+        ? vipP
+        : item.variant
+          ? (item.variant.discountPrice ?? item.variant.price)
+          : (item.product?.discountPrice ?? item.product?.price ?? 0));
+    const rawMrp = item.variant?.price ?? item.product?.price ?? unitSell;
+    const unitMrp = Math.max(Number(rawMrp) || 0, Number(unitSell) || 0);
+    return acc + unitMrp * (item.quantity || 1);
+  }, 0);
+  const totalMrp = Math.max(computedMrpTotal, subtotal);
+  const discountOnMrp = Math.max(0, Number((totalMrp - subtotal).toFixed(2)));
+
   const displayedItems = isItemsExpanded ? (activeItems || []) : (activeItems || []).slice(0, 2);
   const hiddenItemsCount = Math.max(0, (activeItems || []).length - 2);
 
@@ -2272,61 +2295,143 @@ function CheckoutPageContent() {
                 </div>
               )}
 
-              {/* Price Details Breakdown (Always visible, fully transparent) */}
-              <div style={{ padding: '0.5rem 0', borderBottom: '1px solid #E5E7EB', marginBottom: '0.75rem' }}>
-                <div className={styles.summaryRowAlt}>
-                  <span>Items Subtotal</span>
-                  <span className={styles.summaryValueAlt}>₹{subtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              {/* Fees Structure Breakdown (Always visible, matches Buy Now & Cart checkout) */}
+              <div
+                style={{
+                  border: '1px solid #EDE5D8',
+                  borderRadius: '14px',
+                  background: '#FFFDF9',
+                  padding: '0.85rem 1rem',
+                  marginBottom: '0.9rem',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: '0.82rem',
+                    fontWeight: 800,
+                    color: '#111C24',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.06em',
+                    paddingBottom: '0.55rem',
+                    marginBottom: '0.5rem',
+                    borderBottom: '1px solid #EDE5D8',
+                  }}
+                >
+                  Fees Structure
                 </div>
-                {gstAmount > 0 && (
-                  <div className={styles.summaryRowAlt}>
-                    <span>{isTaxInclusive ? 'Inclusive Tax' : 'Tax / GST'} {gstPercentage ? `(${gstPercentage}%)` : ''}</span>
-                    <span className={styles.summaryValueAlt}>
-                      {isTaxInclusive
-                        ? `Included (₹${adjustedGstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
-                        : `₹${adjustedGstAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-                    </span>
-                  </div>
-                )}
+
                 <div className={styles.summaryRowAlt}>
-                  <span>Shipping &amp; Delivery</span>
-                  <span className={styles.shippingValueAlt} style={{ color: deliveryFee === 0 ? '#16A34A' : '#111827', fontWeight: 700 }}>
-                    {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                  <span>MRP (incl. of all taxes)</span>
+                  <span className={styles.summaryValueAlt}>₹{formatMoney(totalMrp)}</span>
+                </div>
+
+                <div className={styles.summaryRowAlt}>
+                  <span>Discount on MRP</span>
+                  <span
+                    className={styles.summaryValueAlt}
+                    style={{ color: discountOnMrp > 0 ? '#15803D' : '#6B7280', fontWeight: discountOnMrp > 0 ? 700 : 500 }}
+                  >
+                    {discountOnMrp > 0 ? `-₹${formatMoney(discountOnMrp)}` : '₹0'}
                   </span>
                 </div>
+
+                <div className={styles.summaryRowAlt}>
+                  <span>
+                    Coupon Discount
+                    {appliedCoupon?.code ? ` (${appliedCoupon.code})` : ''}
+                  </span>
+                  {appliedCouponDiscount > 0 ? (
+                    <span className={styles.summaryValueAlt} style={{ color: '#15803D', fontWeight: 700 }}>
+                      -₹{formatMoney(appliedCouponDiscount)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = document.getElementById('checkout-coupon-card');
+                        if (el) {
+                          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          const input = el.querySelector('input');
+                          if (input) setTimeout(() => input.focus(), 250);
+                        }
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        color: '#C95400',
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        textDecoration: 'underline',
+                      }}
+                    >
+                      Apply Coupon
+                    </button>
+                  )}
+                </div>
+
+                <div className={styles.summaryRowAlt}>
+                  <span>Delivery Fee</span>
+                  <span
+                    className={styles.shippingValueAlt}
+                    style={{ color: deliveryFee === 0 ? '#15803D' : '#111C24', fontWeight: 700 }}
+                  >
+                    {deliveryFee === 0 ? 'Free shipping' : `₹${formatMoney(deliveryFee)}`}
+                  </span>
+                </div>
+
+                {gstAmount > 0 && !isTaxInclusive && (
+                  <div className={styles.summaryRowAlt}>
+                    <span>GST {gstPercentage ? `(${gstPercentage}%)` : ''}</span>
+                    <span className={styles.summaryValueAlt}>₹{formatMoney(adjustedGstAmount)}</span>
+                  </div>
+                )}
+
                 {selectedPaymentMethod === 'COD' && activeCodFee > 0 && (
                   <div className={styles.summaryRowAlt} style={{ color: '#ea580c', fontWeight: 600 }}>
                     <span>Cash on Delivery Fee</span>
                     <span className={styles.summaryValueAlt} style={{ color: '#ea580c' }}>
-                      +₹{activeCodFee.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      +₹{formatMoney(activeCodFee)}
                     </span>
                   </div>
                 )}
+
                 {extraFeeAmount > 0 && (
                   <div className={styles.summaryRowAlt}>
                     <span>{extraFeeName || 'Handling Fee'}</span>
-                    <span className={styles.summaryValueAlt}>₹{extraFeeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span className={styles.summaryValueAlt}>₹{formatMoney(extraFeeAmount)}</span>
                   </div>
                 )}
-                {appliedCouponDiscount > 0 && (
-                  <div className={styles.summaryRowAlt} style={{ color: '#15803D', fontWeight: 700 }}>
-                    <span>Coupon ({appliedCoupon?.code})</span>
-                    <span className={styles.summaryValueAlt} style={{ color: '#15803D' }}>
-                      -Rs {formatRsAmount(appliedCouponDiscount)}
-                    </span>
-                  </div>
-                )}
+
                 {appliedCoinDiscount > 0 && (
                   <div className={styles.summaryRowAlt} style={{ color: '#15803D', fontWeight: 700 }}>
-                    <span>KickCoins discount</span>
+                    <span>KickCoins Discount</span>
                     <span className={styles.summaryValueAlt} style={{ color: '#15803D' }}>
-                      -Rs {appliedCoinDiscount.toLocaleString('en-IN', { minimumFractionDigits: appliedCoinDiscount % 1 ? 2 : 0, maximumFractionDigits: 2 })}
+                      -₹{formatMoney(appliedCoinDiscount)}
                     </span>
                   </div>
                 )}
+
+                <div
+                  className={styles.summaryRowAlt}
+                  style={{
+                    marginTop: '0.5rem',
+                    paddingTop: '0.6rem',
+                    borderTop: '1px dashed #D6CFC5',
+                    marginBottom: 0,
+                    fontWeight: 800,
+                    color: '#111C24',
+                    fontSize: '0.96rem',
+                  }}
+                >
+                  <span>Total Amount</span>
+                  <span style={{ color: '#111C24', fontWeight: 800 }}>₹{formatMoney(effectiveGrandTotal)}</span>
+                </div>
               </div>
 
               {/* Coupon Card */}
+              <div id="checkout-coupon-card">
               <CouponCard
                 isAuthenticated={true}
                 orderAmount={subtotal}
@@ -2338,6 +2443,7 @@ function CheckoutPageContent() {
                 onApplyCode={handleApplyCouponCode}
                 onRemove={handleRemoveCoupon}
               />
+              </div>
 
               {/* KickCoins Box */}
               <KickCoinsBox

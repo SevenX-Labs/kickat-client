@@ -12,7 +12,7 @@ import CouponTicketBanner from './CouponTicketBanner';
 import ImageBanner from './ImageBanner';
 import styles from './BannerSection.module.css';
 
-const AUTO_SLIDE_MS = 5000;
+const AUTO_SLIDE_MS = 3000;
 
 export function BannerSection() {
   const { isAuthenticated } = useAuth();
