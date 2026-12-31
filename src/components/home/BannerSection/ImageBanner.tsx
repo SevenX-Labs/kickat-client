@@ -1,0 +1,105 @@
+"use client";
+
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import type { PublicBanner } from '@/services/bannersService';
+import { deriveAvifUrl, isSafeLink } from '@/services/bannersService';
+import styles from './BannerSection.module.css';
+
+interface ImageBannerProps {
+  banner: PublicBanner;
+  onBroken: (id: string) => void;
+}
+
+export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
+  const desktopSrc = banner.imageUrl || banner.mobileImageUrl;
+  const mobileSrc = banner.mobileImageUrl || banner.imageUrl;
+  if (!desktopSrc) return null;
+
+  const desktopAvif = deriveAvifUrl(desktopSrc);
+  const mobileAvif = deriveAvifUrl(mobileSrc);
+  const href = isSafeLink(banner.linkUrl) ? banner.linkUrl! : '/shop';
+  const isExternal = href.startsWith('https://');
+  const alt = banner.imageAlt || banner.heading || 'KickAt promotional banner';
+
+  const alignClass =
+    banner.textAlign === 'CENTER'
+      ? styles.alignCenter
+      : banner.textAlign === 'RIGHT'
+        ? styles.alignRight
+        : styles.alignLeft;
+
+  const toneClass = banner.textTone === 'DARK' ? styles.toneDark : styles.toneLight;
+
+  const shadeClass =
+    banner.textTone === 'DARK'
+      ? banner.textAlign === 'CENTER'
+        ? styles.overlayShadeLightBgCenter
+        : banner.textAlign === 'RIGHT'
+          ? styles.overlayShadeLightBgRight
+          : styles.overlayShadeLightBg
+      : banner.textAlign === 'CENTER'
+        ? styles.overlayShadeCenter
+        : banner.textAlign === 'RIGHT'
+          ? styles.overlayShadeRight
+          : styles.overlayShadeLeft;
+
+  const hasText = !banner.imageOnly && (banner.heading || banner.subtext || banner.buttonText);
+
+  const inner = (
+    <>
+      <picture className={styles.bannerPicture}>
+        {mobileAvif && <source media="(max-width: 768px)" srcSet={mobileAvif} type="image/avif" />}
+        {mobileSrc && <source media="(max-width: 768px)" srcSet={mobileSrc} />}
+        {desktopAvif && <source srcSet={desktopAvif} type="image/avif" />}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={desktopSrc}
+          alt={alt}
+          width={1440}
+          height={300}
+          loading="lazy"
+          decoding="async"
+          className={styles.bannerImg}
+          onError={() => onBroken(banner.id)}
+        />
+      </picture>
+
+      {hasText && (
+        <>
+          <div className={shadeClass} aria-hidden="true" />
+          <div className={`${styles.imageContent} ${alignClass} ${toneClass}`}>
+            {banner.heading && <h2 className={styles.imgHeading}>{banner.heading}</h2>}
+            {banner.subtext && <p className={styles.imgSubtext}>{banner.subtext}</p>}
+            {banner.buttonText && (
+              <span className={styles.imgCta}>
+                {banner.buttonText}
+                <ArrowRight size={15} />
+              </span>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  if (isExternal) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={styles.imageBanner}
+        aria-label={alt}
+      >
+        {inner}
+      </a>
+    );
+  }
+
+  return (
+    <Link href={href} className={styles.imageBanner} aria-label={alt}>
+      {inner}
+    </Link>
+  );
+}

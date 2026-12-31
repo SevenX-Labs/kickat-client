@@ -36,6 +36,7 @@ import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { recommendationService } from "@/services/recommendationService";
 import KickCoinIcon from "@/components/kickcoins/KickCoinIcon";
 import { kickcoinsService } from "@/services/kickcoinsService";
+import { bannersService } from "@/services/bannersService";
 
 const desktopNavLinks = [
   {
@@ -83,11 +84,13 @@ const sideDrawerLinks = [
 
 function KickCoinHeaderBtn() {
   const { isAuthenticated } = useAuth();
+  const [enabled, setEnabled] = useState(false);
   const [usableCoins, setUsableCoins] = useState<number | null>(null);
   const [unscratchedCount, setUnscratchedCount] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated) {
+      setEnabled(false);
       setUsableCoins(null);
       setUnscratchedCount(0);
       return;
@@ -98,11 +101,14 @@ function KickCoinHeaderBtn() {
       try {
         const res = await kickcoinsService.getSummary();
         if (!cancelled) {
-          setUsableCoins(Number(res?.usableCoins || 0));
-          setUnscratchedCount(res?.enabled ? Number(res.unscratchedCardsCount || 0) : 0);
+          const isOn = Boolean(res?.enabled);
+          setEnabled(isOn);
+          setUsableCoins(isOn ? Number(res?.usableCoins || 0) : null);
+          setUnscratchedCount(isOn ? Number(res.unscratchedCardsCount || 0) : 0);
         }
       } catch {
         if (!cancelled) {
+          setEnabled(false);
           setUsableCoins(null);
           setUnscratchedCount(0);
         }
@@ -117,7 +123,10 @@ function KickCoinHeaderBtn() {
     };
   }, [isAuthenticated]);
 
-  const showValue = isAuthenticated && usableCoins !== null;
+  // Hide completely when KickCoins is OFF or unauthenticated
+  if (!isAuthenticated || !enabled) return null;
+
+  const showValue = usableCoins !== null;
   const formattedCoins = showValue ? usableCoins.toLocaleString("en-IN") : "";
   const label = showValue
     ? unscratchedCount > 0
@@ -138,6 +147,62 @@ function KickCoinHeaderBtn() {
       </span>
       {unscratchedCount > 0 && <span className={styles.kickCoinDot} aria-hidden="true" />}
     </Link>
+  );
+}
+
+function AnnouncementMarquee({ deliveryMarqueeText }: { deliveryMarqueeText: string }) {
+  const [couponAnnouncement, setCouponAnnouncement] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    bannersService
+      .getPublicBanners()
+      .then((res) => {
+        if (!active) return;
+        const firstCoupon = res?.firstCouponAnnouncement || null;
+        setCouponAnnouncement(firstCoupon);
+      })
+      .catch(() => {
+        if (active) setCouponAnnouncement(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const items = [
+    ...(couponAnnouncement ? [{ text: couponAnnouncement, Icon: Tag }] : []),
+    { text: deliveryMarqueeText, Icon: Truck },
+    { text: "Available on Amazon, Flipkart, JioMart & Meesho", Icon: ShoppingBag },
+    { text: "Premium pet accessories", Icon: Crown },
+  ];
+  const duplicatedItems = [...items, ...items, ...items, ...items];
+
+  return (
+    <div className={styles.marquee}>
+      <div className={styles.marqueeContent}>
+        {duplicatedItems.map((item, idx) => (
+          <span key={`first-${idx}`} className={styles.marqueeItem}>
+            <span className={styles.itemContent}>
+              <item.Icon className={styles.itemIcon} size={15} strokeWidth={2} />
+              {item.text}
+            </span>
+            <Sparkles className={styles.separatorIcon} size={12} strokeWidth={2} />
+          </span>
+        ))}
+      </div>
+      <div aria-hidden="true" className={styles.marqueeContent}>
+        {duplicatedItems.map((item, idx) => (
+          <span key={`second-${idx}`} className={styles.marqueeItem}>
+            <span className={styles.itemContent}>
+              <item.Icon className={styles.itemIcon} size={15} strokeWidth={2} />
+              {item.text}
+            </span>
+            <Sparkles className={styles.separatorIcon} size={12} strokeWidth={2} />
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -239,42 +304,11 @@ export function Navbar() {
     ? "Free Delivery on all orders"
     : `Free Delivery on orders over ${CURRENCY_FORMATTER.format(delivery.freeDeliveryThreshold)}`;
 
-  const items = [
-    { text: deliveryMarqueeText, Icon: Truck },
-    { text: "Available on Amazon, Flipkart, JioMart & Meesho", Icon: ShoppingBag },
-    { text: "Premium pet accessories", Icon: Crown },
-  ];
-  // Duplicate to ensure the marquee fills wide screens
-  const duplicatedItems = [...items, ...items, ...items, ...items];
-
   return (
     <header className={`${styles.header} ${isScrolled ? styles.scrolled : ""}`}>
       {/* Announcement Bar */}
       <div className={styles.announcementBar}>
-        <div className={styles.marquee}>
-          <div className={styles.marqueeContent}>
-            {duplicatedItems.map((item, idx) => (
-              <span key={`first-${idx}`} className={styles.marqueeItem}>
-                <span className={styles.itemContent}>
-                  <item.Icon className={styles.itemIcon} size={15} strokeWidth={2} />
-                  {item.text}
-                </span>
-                <Sparkles className={styles.separatorIcon} size={12} strokeWidth={2} />
-              </span>
-            ))}
-          </div>
-          <div aria-hidden="true" className={styles.marqueeContent}>
-            {duplicatedItems.map((item, idx) => (
-              <span key={`second-${idx}`} className={styles.marqueeItem}>
-                <span className={styles.itemContent}>
-                  <item.Icon className={styles.itemIcon} size={15} strokeWidth={2} />
-                  {item.text}
-                </span>
-                <Sparkles className={styles.separatorIcon} size={12} strokeWidth={2} />
-              </span>
-            ))}
-          </div>
-        </div>
+        <AnnouncementMarquee deliveryMarqueeText={deliveryMarqueeText} />
       </div>
 
       <div className={styles.container}>

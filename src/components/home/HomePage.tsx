@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { Hero } from "@/components/common/Hero";
+import { BannerSection } from "@/components/home/BannerSection";
 import { ShopByCategory } from "@/components/common/ShopByCategory";
 import { ProductRow } from "@/components/common/ProductRow";
 import { TrustStrip } from "@/components/common/TrustStrip";
@@ -32,10 +33,13 @@ export function HomePage() {
   return (
     <div className="flex flex-col flex-1 items-center justify-center font-sans">
       <main className="flex flex-1 w-full flex-col">
-        {/* 1. Hero (Banners preserved without changes) */}
+        {/* 1. Hero (Preserved) */}
         <Hero />
 
-        {/* 2. Shop by Category (Immediately after Hero) */}
+        {/* 1.5 Homepage Coupon / Image Banner Section */}
+        <BannerSection />
+
+        {/* 2. Shop by Category */}
         <ShopByCategory />
 
         {/* 2.5 Suggested For You / Customer Recommendations Feed */}
