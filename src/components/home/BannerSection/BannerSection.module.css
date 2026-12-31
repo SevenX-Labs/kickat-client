@@ -1,9 +1,11 @@
-/* ── HOMEPAGE BANNER SECTION ── */
+/* ── HOMEPAGE BANNER SECTION (Navy contrast strip makes light banners & coupons pop) ── */
 .section {
   width: 100%;
-  background: #fffdf9;
-  padding: 1.5rem var(--container-pad) 0.75rem;
+  background: #111c24;
+  padding: 1.85rem var(--container-pad) 1.35rem;
   overflow-x: clip;
+  border-top: 1px solid rgba(249, 146, 5, 0.24);
+  border-bottom: 1px solid rgba(249, 146, 5, 0.24);
 }
 
 .wrapper {
@@ -18,7 +20,8 @@
   width: 100%;
   overflow: hidden;
   border-radius: 24px;
-  box-shadow: 0 14px 36px rgba(17, 28, 36, 0.09);
+  border: 1.5px solid rgba(249, 146, 5, 0.38);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(255, 255, 255, 0.05);
   touch-action: pan-y;
 }
 
@@ -325,7 +328,7 @@
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #fffdf9;
+  background: #111c24;
   z-index: 4;
 }
 
@@ -702,7 +705,7 @@
   border-radius: 9999px;
   border: none;
   padding: 0;
-  background: #d6cec3;
+  background: rgba(255, 255, 255, 0.32);
   cursor: pointer;
   transition: width 0.25s ease, background-color 0.25s ease;
 }
@@ -716,9 +719,9 @@
   width: 22px;
   height: 22px;
   border-radius: 9999px;
-  border: 1px solid rgba(33, 28, 21, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   background: transparent;
-  color: #78716c;
+  color: rgba(255, 255, 255, 0.72);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -727,19 +730,20 @@
 }
 
 .pauseBtn:hover {
-  background: #f5efe6;
-  color: #211c15;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 /* ── MOBILE (<= 768px): single common image fits naturally with zero crop, zero blur, zero empty bars ── */
 @media (max-width: 768px) {
   .section {
-    padding: 1rem 16px 0.5rem;
+    padding: 1.15rem 16px 0.9rem;
   }
 
   .viewport {
     border-radius: 16px;
-    box-shadow: 0 10px 26px rgba(17, 28, 36, 0.08);
+    border-width: 1px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
   }
 
   /* Stack slides smoothly on mobile so a wide 3:1 image & compact 16:10 coupon each keep exact height (no bars!) */
