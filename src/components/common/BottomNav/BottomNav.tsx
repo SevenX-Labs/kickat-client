@@ -24,8 +24,12 @@ export function BottomNav() {
     return () => window.removeEventListener("cart-item-added", handleCartItemAdded);
   }, []);
 
-  // Hide BottomNav on Product Detail pages and Checkout flow
-  if (pathname.startsWith("/product/") || pathname.startsWith("/checkout")) {
+  // Hide BottomNav on Product Detail pages, Checkout flow, and Login
+  if (
+    pathname.startsWith("/product/") ||
+    pathname.startsWith("/checkout") ||
+    pathname === "/login"
+  ) {
     return null;
   }
 

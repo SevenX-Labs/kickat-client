@@ -160,6 +160,70 @@
   transform: translateY(-1px);
 }
 
+.kickCoinBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 2px;
+  text-decoration: none;
+  flex-shrink: 0;
+  outline: none;
+}
+
+.kickCoinPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: 9999px;
+  background: #FFF8EC;
+  border: 1px solid rgba(249, 146, 5, 0.32);
+  color: #9A4A00;
+  box-shadow: 0 1px 4px rgba(249, 146, 5, 0.12);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.kickCoinPill:has(> svg:only-child) {
+  padding: 0 7px;
+}
+
+.kickCoinBtn:hover .kickCoinPill {
+  background: #FFF0D6;
+  border-color: rgba(249, 146, 5, 0.55);
+  transform: translateY(-1px);
+}
+
+.kickCoinBtn:focus-visible .kickCoinPill {
+  outline: 2px solid #F99205;
+  outline-offset: 2px;
+}
+
+.kickCoinValue {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #9A4A00;
+  white-space: nowrap;
+}
+
+.kickCoinDot {
+  position: absolute;
+  top: 5px;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #F99205;
+  border: 1.5px solid #FFFCF9;
+  box-shadow: 0 1px 4px rgba(249, 146, 5, 0.45);
+  pointer-events: none;
+}
+
 .cartBounce {
   animation: cartPopBounce 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
@@ -1032,6 +1096,16 @@
     height: 2.4rem;
   }
 
+  .kickCoinPill {
+    height: 30px;
+    padding: 0 8px 0 5px;
+    gap: 4px;
+  }
+
+  .kickCoinValue {
+    font-size: 0.76rem;
+  }
+
   .accountDropdown {
     right: -2.5rem;
   }
@@ -1167,8 +1241,30 @@
     display: none;
   }
 
+  .kickCoinBtn {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .logoImage {
+    height: 66px;
+    transform: scale(1.04);
+  }
+
+  .leftSection {
+    gap: 0.55rem;
+  }
+
   .wishlistBtn {
     display: flex;
+    min-width: 40px;
+    min-height: 44px;
+    width: 40px;
+  }
+
+  .actions {
+    gap: 0.15rem;
   }
 
   .cartBtn {

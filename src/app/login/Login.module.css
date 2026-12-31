@@ -535,7 +535,7 @@
     padding-bottom: 0 !important;
   }
 
-  :global(body) [class*="bottomNavContainer"] {
+  :global(body:has([class*="loginPageWrapper"])) [class*="bottomNavContainer"] {
     display: none !important;
   }
 

@@ -34,6 +34,8 @@ import { useCart } from "@/context/CartContext";
 import { CURRENCY_FORMATTER } from "@/utils/constants";
 import { usePublicSettings } from "@/hooks/usePublicSettings";
 import { recommendationService } from "@/services/recommendationService";
+import KickCoinIcon from "@/components/kickcoins/KickCoinIcon";
+import { kickcoinsService } from "@/services/kickcoinsService";
 
 const desktopNavLinks = [
   {
@@ -78,6 +80,66 @@ const sideDrawerLinks = [
   { label: "Help & Support", href: "/contact", Icon: Headset },
   { label: "Privacy Policy", href: "/privacy-policy", Icon: ShieldQuestion },
 ];
+
+function KickCoinHeaderBtn() {
+  const { isAuthenticated } = useAuth();
+  const [usableCoins, setUsableCoins] = useState<number | null>(null);
+  const [unscratchedCount, setUnscratchedCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUsableCoins(null);
+      setUnscratchedCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const loadSummary = async () => {
+      try {
+        const res = await kickcoinsService.getSummary();
+        if (!cancelled) {
+          setUsableCoins(Number(res?.usableCoins || 0));
+          setUnscratchedCount(res?.enabled ? Number(res.unscratchedCardsCount || 0) : 0);
+        }
+      } catch {
+        if (!cancelled) {
+          setUsableCoins(null);
+          setUnscratchedCount(0);
+        }
+      }
+    };
+
+    void loadSummary();
+    window.addEventListener("kickcoins-updated", loadSummary);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("kickcoins-updated", loadSummary);
+    };
+  }, [isAuthenticated]);
+
+  const showValue = isAuthenticated && usableCoins !== null;
+  const formattedCoins = showValue ? usableCoins.toLocaleString("en-IN") : "";
+  const label = showValue
+    ? unscratchedCount > 0
+      ? `${formattedCoins} KickCoins (${unscratchedCount} scratch card${unscratchedCount === 1 ? "" : "s"} waiting)`
+      : `${formattedCoins} KickCoins`
+    : "KickCoins";
+
+  return (
+    <Link
+      href="/account/kickcoins"
+      className={styles.kickCoinBtn}
+      aria-label={label}
+      title={label}
+    >
+      <span className={styles.kickCoinPill}>
+        <KickCoinIcon size={18} />
+        {showValue && <span className={styles.kickCoinValue}>{formattedCoins}</span>}
+      </span>
+      {unscratchedCount > 0 && <span className={styles.kickCoinDot} aria-hidden="true" />}
+    </Link>
+  );
+}
 
 export function Navbar() {
   const router = useRouter();
@@ -290,6 +352,8 @@ export function Navbar() {
           </form>
 
           <div className={styles.actions}>
+            <KickCoinHeaderBtn />
+
             <Link
               href="/wishlist"
               className={`${styles.iconBtn} ${styles.wishlistBtn}`}
