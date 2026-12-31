@@ -1,6 +1,19 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from 'react';
+import dynamic from 'next/dynamic';
+import KickCoinsBox from '@/components/kickcoins/KickCoinsBox';
+import {
+  KickCoinsQuote,
+  PublicScratchCard,
+  dispatchKickCoinsUpdated,
+  kickcoinsService,
+} from '@/services/kickcoinsService';
+
+const ScratchCardModal = dynamic(
+  () => import('@/components/kickcoins/ScratchCardModal'),
+  { ssr: false },
+);
 import Image from 'next/image';
 import SafeImage from '@/components/ui/SafeImage';
 import Link from 'next/link';
@@ -132,6 +145,10 @@ function CheckoutPageContent() {
   const [isSubmittingOrder, setIsSubmittingOrder] = useState<boolean>(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<PlaceOrderResponse | null>(null);
+  const [useKickCoins, setUseKickCoins] = useState<boolean>(false);
+  const [kickCoinsQuote, setKickCoinsQuote] = useState<KickCoinsQuote | null>(null);
+  const [successScratchCard, setSuccessScratchCard] = useState<PublicScratchCard | null>(null);
+  const [showScratchModal, setShowScratchModal] = useState<boolean>(false);
   const [finalOrderedItems, setFinalOrderedItems] = useState<any[]>([]);
   const [finalSummary, setFinalSummary] = useState<any>(null);
   const [copiedOrderNumber, setCopiedOrderNumber] = useState<boolean>(false);
@@ -355,6 +372,38 @@ function CheckoutPageContent() {
     }
   }, [selectedAddressId, savedAddresses, validateAndFetchMethods, checkoutData?.summary?.grandTotal]);
 
+  // Seed KickCoins quote from checkout session and refresh when totals change
+  useEffect(() => {
+    if (checkoutData?.kickcoins) {
+      setKickCoinsQuote(checkoutData.kickcoins);
+    }
+  }, [checkoutData?.kickcoins]);
+
+  useEffect(() => {
+    if (!checkoutData?.summary?.subtotal) return;
+    let active = true;
+    void kickcoinsService
+      .getQuote({
+        orderAmount: checkoutData.summary.subtotal,
+        grandTotalBeforeCoins:
+          checkoutData.summary.grandTotal +
+          (selectedPaymentMethod === 'COD' ? (checkoutData.summary.codFee ?? 0) : 0),
+      })
+      .then((q) => {
+        if (active) setKickCoinsQuote(q);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [checkoutData?.summary?.subtotal, checkoutData?.summary?.grandTotal, checkoutData?.summary?.codFee, selectedPaymentMethod]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && sessionStorage.getItem('kickcoins_apply') === '1') {
+      setUseKickCoins(true);
+    }
+  }, []);
+
   // Add and Save New Address
   const handleSaveNewAddress = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -545,6 +594,7 @@ function CheckoutPageContent() {
         paymentMethod: selectedPaymentMethod,
         deliveryInstructions: deliveryInstructions.trim() || undefined,
         upiId: cleanUpiId,
+        useKickCoins: Boolean(useKickCoins && kickCoinsQuote?.eligible),
         ...(isBuyNowSession && (checkoutData?.buyNowItem?.productId || buyNowProductId)
           ? {
               buyNowItem: {
@@ -567,6 +617,11 @@ function CheckoutPageContent() {
         setFinalOrderedItems([...(activeItems || [])]);
         setFinalSummary(checkoutData?.summary);
         setPlacedOrder(res);
+        dispatchKickCoinsUpdated();
+        if (res.scratchCard && res.scratchCard.status === 'UNSCRATCHED') {
+          setSuccessScratchCard(res.scratchCard);
+          setTimeout(() => setShowScratchModal(true), 1000);
+        }
         if (!isBuyNowSession) {
           void refreshCart();
         }
@@ -696,6 +751,14 @@ function CheckoutPageContent() {
                   payment: null,
                 });
                 // Cart is cleared server-side only on payment confirmation if standard cart checkout.
+                dispatchKickCoinsUpdated();
+                void kickcoinsService.getCards().then((cards) => {
+                  const orderCard = cards.find((c) => c.orderId === activeOrderId && c.status === 'UNSCRATCHED');
+                  if (orderCard) {
+                    setSuccessScratchCard(orderCard);
+                    setTimeout(() => setShowScratchModal(true), 1000);
+                  }
+                }).catch(() => {});
                 if (!isBuyNowSession) {
                   void refreshCart();
                 }
@@ -1253,6 +1316,12 @@ function CheckoutPageContent() {
             <span style={{ color: '#888', fontSize: '0.85rem' }}>Your pet&apos;s happiness is our priority.</span>
           </div>
         </div>
+        <ScratchCardModal
+          isOpen={showScratchModal && Boolean(successScratchCard)}
+          card={successScratchCard}
+          onClose={() => setShowScratchModal(false)}
+          onScratched={(updated) => setSuccessScratchCard(updated)}
+        />
       </main>
     );
   }
@@ -1279,7 +1348,9 @@ function CheckoutPageContent() {
   const isTaxInclusive = publicSettings?.tax?.taxInclusive ?? false;
   const taxForTotal = isTaxInclusive ? 0 : gstAmount;
   const grandTotal = summary?.grandTotal ?? 0;
-  const effectiveGrandTotal = (grandTotal > 0 ? grandTotal : (subtotal + deliveryFee + taxForTotal + extraFeeAmount)) + activeCodFee;
+  const effectiveGrandTotalBeforeCoins = (grandTotal > 0 ? grandTotal : (subtotal + deliveryFee + taxForTotal + extraFeeAmount)) + activeCodFee;
+  const appliedCoinDiscount = useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
+  const effectiveGrandTotal = Math.max(1, Number((effectiveGrandTotalBeforeCoins - appliedCoinDiscount).toFixed(2)));
   const totalItemsCount = summary?.itemCount ?? activeItems?.reduce((acc, i) => acc + i.quantity, 0) ?? 0;
 
   const displayedItems = isItemsExpanded ? (activeItems || []) : (activeItems || []).slice(0, 2);
@@ -2087,7 +2158,27 @@ function CheckoutPageContent() {
                     <span className={styles.summaryValueAlt}>₹{extraFeeAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 )}
+                {appliedCoinDiscount > 0 && (
+                  <div className={styles.summaryRowAlt} style={{ color: '#15803D', fontWeight: 700 }}>
+                    <span>KickCoins discount</span>
+                    <span className={styles.summaryValueAlt} style={{ color: '#15803D' }}>
+                      -Rs {appliedCoinDiscount.toLocaleString('en-IN', { minimumFractionDigits: appliedCoinDiscount % 1 ? 2 : 0, maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {/* KickCoins Box */}
+              <KickCoinsBox
+                quote={kickCoinsQuote}
+                checked={useKickCoins}
+                onChange={(next) => {
+                  setUseKickCoins(next);
+                  if (typeof window !== 'undefined') {
+                    sessionStorage.setItem('kickcoins_apply', next ? '1' : '0');
+                  }
+                }}
+              />
 
               {/* Promo Code Section */}
               <div className={styles.promoContainerAlt}>

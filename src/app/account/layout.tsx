@@ -25,7 +25,6 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       vipSince: user?.vipSince || (user as any)?.profile?.vipSince || null,
       memberSince: '2025',
       totalOrders: 0,
-      points: 100,
       currency: 'INR (₹)'
     };
   });

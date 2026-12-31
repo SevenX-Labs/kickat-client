@@ -45,6 +45,14 @@ import {
   normalizeCancellationReasons,
 } from '@/lib/cancellation';
 import CancelOrderModal from '@/components/orders/CancelOrderModal';
+import dynamic from 'next/dynamic';
+import KickCoinIcon from '@/components/kickcoins/KickCoinIcon';
+import { PublicScratchCard, formatCoinsLabel } from '@/services/kickcoinsService';
+
+const ScratchCardModal = dynamic(
+  () => import('@/components/kickcoins/ScratchCardModal'),
+  { ssr: false },
+);
 import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function getTimelineIcon(stage: string, isCancelled: boolean) {
@@ -484,6 +492,7 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
 
   // Cancel modal state
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [activeScratchCard, setActiveScratchCard] = useState<PublicScratchCard | null>(null);
   // Reason catalog comes from the backend; the client keeps no list of its own.
   const [cancellationReasons, setCancellationReasons] = useState<CancellationReasonOption[]>([]);
 
@@ -1032,6 +1041,83 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
               </strong>
               <span>{cancellationMessage || cancellationBlockedReason}</span>
             </div>
+          </section>
+        )}
+
+        {/* KICKCOINS & SCRATCH CARD */}
+        {((order.coinsUsed && order.coinsUsed > 0) || order.scratchCard) && (
+          <section
+            style={{
+              background: '#FFFBF5',
+              border: '1px solid #F2DFC2',
+              borderRadius: '16px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <KickCoinIcon size={26} />
+                <div>
+                  <strong style={{ display: 'block', color: '#111C24', fontSize: '0.94rem' }}>KickCoins</strong>
+                  {order.coinsUsed > 0 && (
+                    <span style={{ fontSize: '0.82rem', color: '#15803D', fontWeight: 700 }}>
+                      Used on this order: {formatCoinsLabel(order.coinsUsed)}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {order.scratchCard?.status === 'UNSCRATCHED' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveScratchCard(order.scratchCard)}
+                  style={{
+                    minHeight: 40,
+                    padding: '8px 16px',
+                    borderRadius: 12,
+                    border: 'none',
+                    background: '#F99205',
+                    color: '#FFFFFF',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Scratch card
+                </button>
+              )}
+            </div>
+
+            {order.scratchCard?.status === 'SCRATCHED' && order.scratchCard.coinsAmount !== null && (
+              <div style={{ fontSize: '0.86rem', color: '#7C4A03', fontWeight: 600 }}>
+                Received: <strong>{formatCoinsLabel(order.scratchCard.coinsAmount)}</strong>
+                <div style={{ marginTop: 4, fontSize: '0.8rem', color: '#64748B' }}>
+                  {order.scratchCard.coinStatus === 'USABLE'
+                    ? 'Pending → Added → Ready to use ✓'
+                    : order.scratchCard.coinStatus === 'LOCKED'
+                      ? 'Pending → Added (locked during return window) → Ready to use'
+                      : order.scratchCard.coinStatus === 'REVOKED'
+                        ? 'Coins removed (order cancelled or returned)'
+                        : order.scratchCard.coinStatus === 'EXPIRED'
+                          ? 'Coins expired'
+                          : 'Pending → Added after delivery → Ready to use'}
+                </div>
+              </div>
+            )}
+
+            {order.scratchCard?.status === 'REVOKED' && (
+              <div style={{ fontSize: '0.84rem', color: '#991B1B', fontWeight: 600 }}>
+                Scratch card and coins from this order were removed.
+              </div>
+            )}
+            {order.scratchCard?.status === 'EXPIRED' && (
+              <div style={{ fontSize: '0.84rem', color: '#64748B', fontWeight: 600 }}>
+                Scratch card expired before it was opened.
+              </div>
+            )}
           </section>
         )}
 
@@ -1596,6 +1682,14 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
         reasons={cancellationReasons}
         onClose={() => setShowCancelModal(false)}
         onCompleted={handleCancelCompleted}
+      />
+      <ScratchCardModal
+        isOpen={Boolean(activeScratchCard)}
+        card={activeScratchCard}
+        onClose={() => setActiveScratchCard(null)}
+        onScratched={() => {
+          void fetchOrderDetails();
+        }}
       />
     </div>
   );

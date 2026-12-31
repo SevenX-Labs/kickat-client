@@ -13,6 +13,7 @@ import {
   validateCancellationSelection,
 } from "@/lib/cancellation";
 import { orderService } from "@/services/orderService";
+import { dispatchKickCoinsUpdated } from "@/services/kickcoinsService";
 import { getUserFriendlyErrorMessage } from "@/lib/errors";
 
 export interface CancelOrderModalProps {
@@ -72,6 +73,7 @@ export default function CancelOrderModal({
     maximumFractionDigits: amount % 1 ? 2 : 0,
   })}`;
 
+  const hasOrderCoins = Boolean(order.scratchCard && order.scratchCard.status !== "REVOKED");
   const fallbackInfo = isInTransit
     ? isCod
       ? "Cancellation starts a return request with the courier with no cancellation fee. No online refund is needed for Cash on Delivery. If the courier still comes, please refuse it."
@@ -79,6 +81,9 @@ export default function CancelOrderModal({
     : isCod
       ? "Your order has not been picked up yet. It will be cancelled with no cancellation fee and no payment will be charged."
       : `Your order has not been picked up yet. It will be cancelled with no cancellation fee, and your refund of ${amountLabel} will be initiated once the courier confirms.`;
+  const coinsRemovalNote = hasOrderCoins
+    ? " Any KickCoins or scratch card from this order will be removed."
+    : "";
 
   const handleConfirm = async () => {
     if (submittingRef.current) return;
@@ -113,6 +118,7 @@ export default function CancelOrderModal({
               : "Order cancelled.");
         const tone =
           res.cancellationStarted || res.pending ? "info" : "success";
+        dispatchKickCoinsUpdated();
         await onCompleted({ message, tone, response: res });
         onClose();
       } else {
@@ -241,7 +247,7 @@ export default function CancelOrderModal({
             <p style={{ margin: 0, fontWeight: 600 }}>
               {isInTransit ? "What happens next" : "Cancellation & refund timing"}
             </p>
-            <p style={{ margin: "4px 0 0" }}>{infoMessage || fallbackInfo}</p>
+            <p style={{ margin: "4px 0 0" }}>{infoMessage || fallbackInfo}{coinsRemovalNote}</p>
           </div>
         </div>
 

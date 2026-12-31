@@ -14,6 +14,9 @@ export interface CheckoutFees {
   isExtraFeeCompulsory?: boolean;
   codFee: number;
   grandTotal: number;
+  coinsUsed?: number;
+  coinDiscount?: number;
+  scratchCard?: PublicScratchCard | null;
 }
 
 export interface CheckoutSummary extends CheckoutFees {
@@ -65,11 +68,14 @@ export interface BuyNowSessionItem {
   itemTotal: number;
 }
 
+import type { KickCoinsQuote, PublicScratchCard } from '@/services/kickcoinsService';
+
 export interface CheckoutResponse {
   success: boolean;
   isBuyNow?: boolean;
   buyNowItem?: BuyNowSessionItem;
   summary: CheckoutSummary;
+  kickcoins?: KickCoinsQuote;
   addresses: CheckoutAddress[];
   paymentMethods: string[];
   stockReservation: StockReservation;
@@ -127,6 +133,8 @@ export interface PlaceOrderDto {
   expectedTotal?: number;
   applyExtraFee?: boolean;
   buyNowItem?: BuyNowItemDto;
+  useKickCoins?: boolean;
+  hasActiveCoupon?: boolean;
 }
 
 /**
@@ -152,6 +160,9 @@ export interface PlaceOrderResponse {
   orderNumber: string;
   status: string;
   grandTotal: number;
+  coinsUsed?: number;
+  coinDiscount?: number;
+  scratchCard?: PublicScratchCard | null;
   /**
    * True when the order is created hidden and still needs an online payment.
    * The order does not exist for the customer until the payment is verified.

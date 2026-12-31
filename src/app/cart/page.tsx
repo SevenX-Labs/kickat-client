@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import KickCoinsBox from '@/components/kickcoins/KickCoinsBox';
+import { KickCoinsQuote, kickcoinsService } from '@/services/kickcoinsService';
 import Image from 'next/image';
 import SafeImage from '@/components/ui/SafeImage';
 import Link from 'next/link';
@@ -67,6 +69,36 @@ export default function CartPage() {
   
   const taxForTotal = isTaxInclusive ? 0 : taxAmount;
   const grandTotal = summary?.grandTotal ?? summary?.totalAmount ?? summary?.total ?? (subtotal + taxForTotal + deliveryFee + platformFee);
+  const [kickCoinsQuote, setKickCoinsQuote] = useState<KickCoinsQuote | null>(null);
+  const [useKickCoins, setUseKickCoins] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setUseKickCoins(sessionStorage.getItem('kickcoins_apply') === '1');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || subtotal <= 0) {
+      setKickCoinsQuote(null);
+      return;
+    }
+    let active = true;
+    void kickcoinsService
+      .getQuote({ orderAmount: subtotal, grandTotalBeforeCoins: grandTotal })
+      .then((q) => {
+        if (active) setKickCoinsQuote(q);
+      })
+      .catch(() => {
+        if (active) setKickCoinsQuote(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, subtotal, grandTotal]);
+
+  const appliedCoinDiscount = useKickCoins && kickCoinsQuote?.eligible ? kickCoinsQuote.discountRupees : 0;
+  const displayGrandTotal = Math.max(1, Number((grandTotal - appliedCoinDiscount).toFixed(2)));
 
   const handleCheckout = () => {
     if (!isAuthenticated) {
@@ -321,9 +353,27 @@ export default function CartPage() {
               </div>
             )}
 
+            {appliedCoinDiscount > 0 && (
+              <div className={styles.summaryRow} style={{ color: '#15803D', fontWeight: 700 }}>
+                <span>KickCoins discount</span>
+                <span>-Rs {appliedCoinDiscount.toLocaleString('en-IN', { minimumFractionDigits: appliedCoinDiscount % 1 ? 2 : 0, maximumFractionDigits: 2 })}</span>
+              </div>
+            )}
+
+            <KickCoinsBox
+              quote={kickCoinsQuote}
+              checked={useKickCoins}
+              onChange={(next) => {
+                setUseKickCoins(next);
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('kickcoins_apply', next ? '1' : '0');
+                }
+              }}
+            />
+
             <div className={styles.totalRow}>
               <span>Total Amount</span>
-              <span>₹{grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              <span>₹{(grandTotal > 0 ? displayGrandTotal : 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             </div>
 
             <button onClick={handleCheckout} className={styles.checkoutBtn} disabled={isUpdating}>

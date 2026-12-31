@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import { notificationService } from "@/services/notificationService";
+import { kickcoinsService } from "@/services/kickcoinsService";
+import KickCoinIcon from "@/components/kickcoins/KickCoinIcon";
 import {
   Package, User, MapPin, CreditCard, Shield, Heart, LogOut, Crown,
   ChevronRight, Headphones, Bell
@@ -30,7 +32,6 @@ const defaultUser: UserProps = {
   lastName: "Member",
   email: "member@kickat.in",
   totalOrders: 0,
-  points: 1240,
   isVip: false
 };
 
@@ -54,8 +55,29 @@ export default function AccountSidebarNav({
   const isProfileActive = pathname === "/account/profile";
   const isNotificationsActive = pathname.startsWith("/account/notifications");
   const isPrivacyActive = pathname.startsWith("/account/privacy");
+  const isKickCoinsActive = pathname.startsWith("/account/kickcoins");
 
   const [unreadCount, setUnreadCount] = useState(0);
+  const [kickCoinsBalance, setKickCoinsBalance] = useState<{ enabled: boolean; usableCoins: number; usableRupees: number; unscratchedCardsCount: number } | null>(null);
+
+  useEffect(() => {
+    const loadCoins = async () => {
+      try {
+        const res = await kickcoinsService.getSummary();
+        setKickCoinsBalance({
+          enabled: res.enabled,
+          usableCoins: res.usableCoins,
+          usableRupees: res.usableRupees,
+          unscratchedCardsCount: res.unscratchedCardsCount,
+        });
+      } catch {
+        setKickCoinsBalance(null);
+      }
+    };
+    void loadCoins();
+    window.addEventListener("kickcoins-updated", loadCoins);
+    return () => window.removeEventListener("kickcoins-updated", loadCoins);
+  }, []);
 
   useEffect(() => {
     const fetchUnreadCount = async () => {
@@ -96,6 +118,17 @@ export default function AccountSidebarNav({
           href: "/account/orders",
           isActive: isOrdersActive,
           Icon: Package,
+        },
+        {
+          id: "kickcoins",
+          title: "KickCoins",
+          subtitle: "Scratch cards, balance & history",
+          href: "/account/kickcoins",
+          isActive: isKickCoinsActive,
+          Icon: ({ size, className }: { size?: number; className?: string }) => (
+            <KickCoinIcon size={size ?? 18} className={className} />
+          ),
+          badge: kickCoinsBalance?.unscratchedCardsCount || undefined,
         },
         {
           id: "addresses",
@@ -185,18 +218,24 @@ export default function AccountSidebarNav({
             </div>
           </div>
           
-          {/* Rewards Progress Strip */}
-          <div className={styles.rewardsStrip}>
-            <div className={styles.rewardsHeader}>
-              <span className={styles.rewardsTitle}>
-                {user.points?.toLocaleString('en-IN') || 0} Paws{user.isVip ? " · VIP Member" : ""}
+          {/* Live KickCoins Balance Chip (replaces hardcoded Paws strip) */}
+          {kickCoinsBalance && (kickCoinsBalance.enabled || kickCoinsBalance.usableCoins > 0) && (
+            <Link
+              href="/account/kickcoins"
+              className={styles.rewardsStrip}
+              style={{ textDecoration: "none", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 700, fontSize: "0.86rem", color: "#111C24" }}>
+                <KickCoinIcon size={20} />
+                {kickCoinsBalance.usableCoins.toLocaleString("en-IN")} KickCoins (Rs {kickCoinsBalance.usableRupees})
               </span>
-            </div>
-            <div className={styles.rewardsProgressBg}>
-              <div className={styles.rewardsProgressFill} style={{ width: '80%' }} />
-            </div>
-            <span className={styles.rewardsSub}>260 pts to go</span>
-          </div>
+              {kickCoinsBalance.unscratchedCardsCount > 0 && (
+                <span style={{ fontSize: "0.72rem", fontWeight: 800, color: "#B45309", background: "#FEF3C7", padding: "3px 8px", borderRadius: 999 }}>
+                  {kickCoinsBalance.unscratchedCardsCount} card{kickCoinsBalance.unscratchedCardsCount === 1 ? "" : "s"}
+                </span>
+              )}
+            </Link>
+          )}
 
           <div className={styles.sectionDivider} />
 

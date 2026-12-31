@@ -1,0 +1,390 @@
+/* KickCoins — Warm, playful, premium styling matching KickAt design tokens */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(17, 28, 36, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  background: #FAF7F2;
+  border: 1px solid #EFE7DA;
+  border-radius: 24px;
+  padding: 24px 20px 20px;
+  box-shadow: 0 24px 64px rgba(17, 28, 36, 0.28);
+  text-align: center;
+  overflow: hidden;
+  animation: sheetPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sheetGold {
+  background: linear-gradient(165deg, #FFFDF5 0%, #FFF2CC 52%, #FFE09E 100%);
+  border: 2px solid #F99205;
+  box-shadow: 0 24px 72px rgba(249, 146, 5, 0.36);
+}
+
+@keyframes sheetPop {
+  from { opacity: 0; transform: translateY(20px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 640px) {
+  .backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .sheet {
+    max-width: 100%;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding: 20px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+    animation: sheetSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes sheetSlideUp {
+    from { transform: translateY(100%); }
+    to { transform: translateY(0); }
+  }
+}
+
+.closeBtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #EFE7DA;
+  background: #FFFFFF;
+  color: #111C24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.closeBtn:hover {
+  background: #FFF5EE;
+  border-color: #F99205;
+}
+
+.title {
+  margin: 6px 0 4px;
+  padding: 0 44px;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: #111C24;
+  line-height: 1.24;
+}
+
+.subtitle {
+  margin: 0 0 18px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #B45309;
+}
+
+.cardStage {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+  height: 224px;
+  margin: 0 auto 14px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #FFFBF2 0%, #FFF0D2 100%);
+  border: 2px solid #F6C36B;
+  box-shadow: 0 14px 36px rgba(249, 146, 5, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cardStageGold {
+  border-color: #D97706;
+  background: linear-gradient(145deg, #FFFDF4 0%, #FFE6A3 60%, #FFD166 100%);
+  box-shadow: 0 12px 34px rgba(217, 119, 6, 0.35);
+}
+
+.underlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  gap: 6px;
+}
+
+.canvasOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  z-index: 2;
+  transition: opacity 0.45s ease;
+}
+
+.canvasOverlay:focus-visible {
+  outline: 3px solid #111C24;
+  outline-offset: -3px;
+}
+
+.canvasHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shineSweep {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.38) 46%,
+    transparent 64%
+  );
+  background-size: 240% 100%;
+  animation: foilShine 3.8s ease-in-out infinite;
+}
+
+@keyframes foilShine {
+  0% { background-position: 140% 0; }
+  65% { background-position: -120% 0; }
+  100% { background-position: -120% 0; }
+}
+
+.revealCoins {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 2rem;
+  font-weight: 800;
+  color: #111C24;
+  line-height: 1.05;
+}
+
+.revealRupees {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #B45309;
+}
+
+.resultNote {
+  margin: 4px 0 16px;
+  font-size: 0.9rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.errorBox {
+  margin: 0 auto 12px;
+  max-width: 312px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FEF2F2;
+  border: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.primaryBtn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 12px;
+  background: #F99205;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.92rem;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  flex: 1 1 140px;
+}
+
+.primaryBtn:hover {
+  background: #E08304;
+}
+
+.secondaryBtn {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #111C24;
+  font-weight: 700;
+  font-size: 0.92rem;
+  border: 1px solid #E2D8C7;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  flex: 1 1 140px;
+}
+
+.coveredFooter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.retryBtn {
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 12px;
+  background: #F99205;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: none;
+  cursor: pointer;
+}
+
+.textBtn {
+  min-height: 44px;
+  padding: 8px 16px;
+  background: transparent;
+  border: none;
+  color: #475569;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.confettiLayer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1250;
+  overflow: hidden;
+}
+
+.confettiPiece {
+  position: absolute;
+  top: -16px;
+  border-radius: 3px;
+  animation: confettiFall linear forwards;
+}
+
+@keyframes confettiFall {
+  0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(640deg); opacity: 0; }
+}
+
+.coinPop {
+  animation: coinPopIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes coinPopIn {
+  0% { transform: scale(0.5); opacity: 0.3; }
+  60% { transform: scale(1.16); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* Checkout / Cart Box */
+.checkoutBox {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #FFFBF5;
+  border: 1.5px solid #F2DFC2;
+  margin-bottom: 14px;
+}
+
+.checkoutBoxActive {
+  background: #FFF6E6;
+  border-color: #F99205;
+}
+
+.checkoutLabel {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkboxInput {
+  width: 20px;
+  height: 20px;
+  accent-color: #F99205;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.checkoutText {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #111C24;
+  line-height: 1.3;
+}
+
+.checkoutHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #FFFBF5;
+  border: 1px dashed #E9CFA5;
+  color: #7C4A03;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.couponPrompt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: #111C24;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .shineSweep,
+  .confettiPiece,
+  .coinPop {
+    animation: none !important;
+    transition: opacity 0.2s ease !important;
+  }
+  .confettiLayer {
+    display: none !important;
+  }
+}
+
