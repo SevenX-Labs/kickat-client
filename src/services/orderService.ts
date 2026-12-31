@@ -112,13 +112,23 @@ export interface Order {
     failureReason?: string | null;
   }>;
   /**
-   * Backend-computed: whether this order may still be cancelled. Accounts for
-   * order status, courier AWB and provider shipment id. The client must not
-   * re-derive this.
+   * Backend-computed: whether this order may still be cancelled. The client must
+   * not re-derive this from status lists.
    */
   cancellable?: boolean;
   /** Backend's customer-facing explanation when `cancellable` is false. */
   cancellationBlockedReason?: string | null;
+  cancellationStage?: string | null;
+  cancellationMode?: 'INSTANT' | 'START_CANCELLATION' | null;
+  cancellationInfoMessage?: string | null;
+  cancellationMessage?: string | null;
+  cancellationState?: string | null;
+  courierCancelStatus?: string | null;
+  cancellationReasons?: Array<{
+    code: string;
+    label: string;
+    requiresNote: boolean;
+  }>;
   user?: {
     id: string;
     name?: string;
@@ -225,7 +235,16 @@ export const orderService = {
     if (params?.dateTo) queryParts.push(`dateTo=${encodeURIComponent(params.dateTo)}`);
 
     const queryString = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
-    const res = await api<{ success: boolean; orders: any[]; pagination?: any }>(`/orders${queryString}`);
+    const res = await api<{
+      success: boolean;
+      orders: any[];
+      cancellationReasons?: Array<{
+        code: string;
+        label: string;
+        requiresNote: boolean;
+      }>;
+      pagination?: any;
+    }>(`/orders${queryString}`);
 
     if (res && Array.isArray(res.orders)) {
       await Promise.all(
@@ -279,7 +298,26 @@ export const orderService = {
    */
   async cancelOrder(id: string, reason: string, reasonOther?: string) {
     const cleanId = id.trim();
-    return api<{ success: boolean; message?: string; id?: string; orderStatus?: string }>(`/orders/${cleanId}/cancel`, {
+    return api<{
+      success: boolean;
+      message?: string;
+      id?: string;
+      orderId?: string;
+      status?: string;
+      orderStatus?: string;
+      cancellationState?: string;
+      pending?: boolean;
+      cancellationStarted?: boolean;
+      closedDelivered?: boolean;
+      refund?: {
+        required?: boolean;
+        initiated?: boolean;
+        deferredUntilRto?: boolean;
+        status?: string;
+        amount?: number | null;
+        message?: string;
+      };
+    }>(`/orders/${cleanId}/cancel`, {
       method: 'PATCH',
       data: {
         reason: reason.toLowerCase(),
@@ -359,6 +397,22 @@ export const orderService = {
       }>;
       hasTrackingEvents?: boolean;
       trackingMessage?: string | null;
+      cancellable?: boolean;
+      cancellationBlockedReason?: string | null;
+      cancellationStage?: string | null;
+      cancellationMode?: 'INSTANT' | 'START_CANCELLATION' | null;
+      cancellationInfoMessage?: string | null;
+      cancellationMessage?: string | null;
+      cancellationState?: string | null;
+      courierCancelStatus?: string | null;
+      cancellationReasons?: Array<{
+        code: string;
+        label: string;
+        requiresNote: boolean;
+      }>;
+      paymentMethod?: string;
+      paymentStatus?: string;
+      grandTotal?: number;
     }>(`/orders/${cleanId}/tracking`);
   },
 

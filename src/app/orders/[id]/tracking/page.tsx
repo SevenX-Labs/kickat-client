@@ -30,6 +30,16 @@ import {
 import styles from "./Tracking.module.css";
 import { orderService } from "@/services/orderService";
 import { getUserFriendlyErrorMessage } from "@/lib/errors";
+import CancelOrderModal from "@/components/orders/CancelOrderModal";
+import {
+  CancellationReasonOption,
+  getCancellationBlockedReason,
+  getCancellationMessage,
+  getCancellationMode,
+  getCancellationState,
+  isOrderCancellable,
+  normalizeCancellationReasons,
+} from "@/lib/cancellation";
 
 interface TrackingCheckpoint {
   stage: string;
@@ -63,7 +73,17 @@ interface TrackingData {
   isRTO?: boolean;
   isCancelled?: boolean;
   cancellable?: boolean;
-  cancellationBlockedReason?: string;
+  cancellationBlockedReason?: string | null;
+  cancellationStage?: string | null;
+  cancellationMode?: "INSTANT" | "START_CANCELLATION" | null;
+  cancellationInfoMessage?: string | null;
+  cancellationMessage?: string | null;
+  cancellationState?: string | null;
+  courierCancelStatus?: string | null;
+  cancellationReasons?: CancellationReasonOption[];
+  paymentMethod?: string;
+  paymentStatus?: string;
+  grandTotal?: number;
   origin?: string;
   destination?: string;
   location?: string;
@@ -194,6 +214,8 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
   const [error, setError] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showAllEvents, setShowAllEvents] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelToast, setCancelToast] = useState<{ text: string; tone: "success" | "info" | "error" } | null>(null);
 
   const copyToClipboard = (text: string, field: string) => {
     if (!text) return;
@@ -254,8 +276,18 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
   ).toUpperCase();
 
   const isCancelled = orderStatus === "CANCELLED" || tracking?.isCancelled;
-  const isRTO = tracking?.isRTO;
+  const isRTO = tracking?.isRTO || ["RTO_INITIATED", "RTO_IN_TRANSIT", "RTO_DELIVERED"].includes(orderStatus);
   const isDelivered = orderStatus === "DELIVERED";
+  // Strictly server-driven cancellation state (prefer tracking response, fall back to order).
+  const cancelSource = tracking && typeof tracking.cancellable === "boolean" ? tracking : order;
+  const cancellable = isOrderCancellable(cancelSource);
+  const cancellationMode = getCancellationMode(cancelSource);
+  const cancellationState = getCancellationState(cancelSource);
+  const cancellationMessage = getCancellationMessage(cancelSource);
+  const cancellationBlockedReason = getCancellationBlockedReason(cancelSource);
+  const cancellationReasons = normalizeCancellationReasons(
+    tracking?.cancellationReasons ?? order?.cancellationReasons,
+  );
 
   const checkpoints: TrackingCheckpoint[] =
     tracking?.checkpoints ??
@@ -395,6 +427,51 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
         </section>
 
         {/* 2. Estimated Delivery / Status Banner */}
+        {cancelToast && (
+          <section
+            role="status"
+            className={
+              styles.alertBanner +
+              " " +
+              (cancelToast.tone === "error" ? styles.alertBannerRed : styles.alertBannerAmber)
+            }
+          >
+            <AlertCircle size={20} />
+            <div className={styles.alertBannerText}>
+              <span>{cancelToast.text}</span>
+            </div>
+          </section>
+        )}
+
+        {(cancellationState === "PENDING_COURIER_CANCEL" ||
+          cancellationState === "CANCELLATION_STARTED") && (
+          <section className={styles.alertBanner + " " + styles.alertBannerAmber} role="status">
+            <AlertTriangle size={20} />
+            <div className={styles.alertBannerText}>
+              <strong>
+                {cancellationState === "PENDING_COURIER_CANCEL"
+                  ? "Cancellation in progress"
+                  : "Cancellation started"}
+              </strong>
+              <span>{cancellationMessage || cancellationBlockedReason}</span>
+            </div>
+          </section>
+        )}
+
+        {!cancellable &&
+          cancellationState !== "PENDING_COURIER_CANCEL" &&
+          cancellationState !== "CANCELLATION_STARTED" &&
+          orderStatus === "OUT_FOR_DELIVERY" &&
+          cancellationBlockedReason && (
+            <section className={styles.alertBanner + " " + styles.alertBannerAmber} role="status">
+              <AlertCircle size={20} />
+              <div className={styles.alertBannerText}>
+                <strong>Out for Delivery</strong>
+                <span>{cancellationBlockedReason}</span>
+              </div>
+            </section>
+          )}
+
         {isCancelled ? (
           <section className={styles.alertBanner + " " + styles.alertBannerRed}>
             <XCircle size={20} />
@@ -665,6 +742,25 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
             </div>
 
             <div className={styles.actionsList}>
+              {cancellable && (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelModal(true)}
+                  className={styles.actionBtn}
+                  style={{ width: "100%", textAlign: "left", background: "#FEF2F2", borderColor: "#FECACA", cursor: "pointer" }}
+                >
+                  <div className={styles.actionBtnIcon} style={{ background: "#FEE2E2", color: "#DC2626" }}>
+                    <XCircle size={16} />
+                  </div>
+                  <div className={styles.actionBtnText}>
+                    <span className={styles.actionBtnLabel} style={{ color: "#B91C1C" }}>
+                      {cancellationMode === "START_CANCELLATION" ? "Start Cancellation" : "Cancel Order"}
+                    </span>
+                    <span className={styles.actionBtnHint}>No cancellation fee</span>
+                  </div>
+                </button>
+              )}
+
               {trackingUrl && (
                 <a
                   href={trackingUrl}
@@ -715,6 +811,19 @@ export default function OrderTrackingPage({ params }: { params: Promise<{ id: st
           </section>
         </div>
       </div>
+
+      <CancelOrderModal
+        isOpen={showCancelModal}
+        order={cancelSource}
+        orderId={orderId}
+        orderNumber={String(orderNumber)}
+        reasons={cancellationReasons}
+        onClose={() => setShowCancelModal(false)}
+        onCompleted={async (res) => {
+          setCancelToast({ text: res.message, tone: res.tone });
+          await fetchData();
+        }}
+      />
     </div>
   );
 }

@@ -36,6 +36,36 @@ export function getCancellationBlockedReason(order: unknown): string | null {
   return typeof reason === 'string' && reason.trim().length > 0 ? reason : null;
 }
 
+/** Server-computed cancellation stage (`PRE_COLLECTION`, `IN_TRANSIT`, `CANCELLATION_PENDING`, `CANCELLATION_STARTED`, `OUT_FOR_DELIVERY`, etc.). */
+export function getCancellationStage(order: unknown): string | null {
+  const stage = (order as { cancellationStage?: unknown } | null)?.cancellationStage;
+  return typeof stage === 'string' && stage.trim().length > 0 ? stage : null;
+}
+
+/** Server-computed cancellation mode (`INSTANT` | `START_CANCELLATION` | null). */
+export function getCancellationMode(order: unknown): 'INSTANT' | 'START_CANCELLATION' | null {
+  const mode = (order as { cancellationMode?: unknown } | null)?.cancellationMode;
+  return mode === 'INSTANT' || mode === 'START_CANCELLATION' ? mode : null;
+}
+
+/** Server-supplied preview message shown before confirming cancellation (refund timing & fee). */
+export function getCancellationInfoMessage(order: unknown): string | null {
+  const msg = (order as { cancellationInfoMessage?: unknown } | null)?.cancellationInfoMessage;
+  return typeof msg === 'string' && msg.trim().length > 0 ? msg : null;
+}
+
+/** Server-supplied status message for an order with cancellation pending/started/completed/closed. */
+export function getCancellationMessage(order: unknown): string | null {
+  const msg = (order as { cancellationMessage?: unknown } | null)?.cancellationMessage;
+  return typeof msg === 'string' && msg.trim().length > 0 ? msg : null;
+}
+
+/** Server-persisted cancellation workflow state (`PENDING_COURIER_CANCEL`, `CANCELLATION_STARTED`, `CANCELLED`, `CLOSED_DELIVERED`). */
+export function getCancellationState(order: unknown): string | null {
+  const state = (order as { cancellationState?: unknown } | null)?.cancellationState;
+  return typeof state === 'string' && state.trim().length > 0 ? state : null;
+}
+
 /**
  * Normalizes the API's reason catalog into a predictable shape, dropping
  * entries without a usable code. Returns [] when the API supplied nothing —

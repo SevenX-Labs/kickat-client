@@ -37,14 +37,14 @@ import { orderService } from '@/services/orderService';
 import { productService } from '@/services/productService';
 import {
   CancellationReasonOption,
-  MAX_REASON_NOTE_LENGTH,
   getCancellationBlockedReason,
-  getDefaultReasonCode,
+  getCancellationMessage,
+  getCancellationMode,
+  getCancellationState,
   isOrderCancellable,
   normalizeCancellationReasons,
-  reasonRequiresNote,
-  validateCancellationSelection,
 } from '@/lib/cancellation';
+import CancelOrderModal from '@/components/orders/CancelOrderModal';
 import { cleanErrorText, getUserFriendlyErrorMessage } from '@/lib/errors';
 
 function getTimelineIcon(stage: string, isCancelled: boolean) {
@@ -486,10 +486,6 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   const [showCancelModal, setShowCancelModal] = useState(false);
   // Reason catalog comes from the backend; the client keeps no list of its own.
   const [cancellationReasons, setCancellationReasons] = useState<CancellationReasonOption[]>([]);
-  const [cancelReason, setCancelReason] = useState<string>('');
-  const [cancelReasonOther, setCancelReasonOther] = useState<string>('');
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const [isCancelling, setIsCancelling] = useState(false);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ type, text });
@@ -564,11 +560,6 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           res.cancellationReasons ?? orderData.cancellationReasons,
         );
         setCancellationReasons(reasons);
-        setCancelReason((current) =>
-          current && reasons.some((option) => option.code === current)
-            ? current
-            : getDefaultReasonCode(reasons),
-        );
       } else {
         setError('Order details could not be retrieved.');
       }
@@ -641,42 +632,12 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
     }
   };
 
-  const handleConfirmCancel = async () => {
-    if (!orderId) return;
-
-    const validation = validateCancellationSelection({
-      reasons: cancellationReasons,
-      code: cancelReason,
-      note: cancelReasonOther,
-    });
-    if (!validation.valid) {
-      setCancelError(validation.error);
-      return;
-    }
-
-    setCancelError(null);
-    setIsCancelling(true);
-    try {
-      const res = await orderService.cancelOrder(
-        orderId,
-        validation.payload.reason,
-        validation.payload.reasonOther
-      );
-      if (res && res.success) {
-        showToast('Order has been successfully cancelled.', 'success');
-        setShowCancelModal(false);
-        setCancelReason(getDefaultReasonCode(cancellationReasons));
-        setCancelReasonOther('');
-        await fetchOrderDetails();
-      } else {
-        showToast(getUserFriendlyErrorMessage(res?.message, 'Failed to cancel order.'), 'error');
-      }
-    } catch (err: any) {
-      console.error('Cancel order failed:', err);
-      showToast(getUserFriendlyErrorMessage(err, 'Failed to cancel order.'), 'error');
-    } finally {
-      setIsCancelling(false);
-    }
+  const handleCancelCompleted = async (result: {
+    message: string;
+    tone: 'success' | 'info' | 'error';
+  }) => {
+    showToast(result.message, result.tone === 'error' ? 'error' : 'success');
+    await fetchOrderDetails();
   };
 
   // Loading Skeleton
@@ -771,11 +732,12 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
   const isShipped = orderStatusUpper === 'SHIPPED';
   const isOutForDelivery = orderStatusUpper === 'OUT_FOR_DELIVERY';
   const isReturned = orderStatusUpper === 'RETURNED' || orderStatusUpper === 'RETURN_INITIATED';
-  // Backend is the single source of truth: it already accounts for status,
-  // AWB and provider shipment id.
+  // Backend is the single source of truth for cancellability and messages.
   const cancellable = isOrderCancellable(order);
+  const cancellationMode = getCancellationMode(order);
+  const cancellationState = getCancellationState(order);
+  const cancellationMessage = getCancellationMessage(order);
   const cancellationBlockedReason = getCancellationBlockedReason(order);
-  const noteRequired = reasonRequiresNote(cancellationReasons, cancelReason);
 
   const getStatusConfig = (status: string) => {
     switch (status) {
@@ -824,6 +786,23 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
           title: 'This order was returned.',
           subtitle: 'Return request processed and refunded.',
         };
+      case 'RTO_INITIATED':
+      case 'RTO_IN_TRANSIT':
+        return {
+          icon: <RotateCcw size={16} strokeWidth={2.5} />,
+          badgeClass: styles.badgeAmber,
+          label: cancellationState === 'CANCELLATION_STARTED' ? 'Cancellation Started' : 'Returning to Warehouse',
+          title: cancellationState === 'CANCELLATION_STARTED' ? 'Cancellation started.' : 'Returning to warehouse.',
+          subtitle: cancellationMessage || 'The parcel is on its way back to our warehouse.',
+        };
+      case 'RTO_DELIVERED':
+        return {
+          icon: <RotateCcw size={16} strokeWidth={2.5} />,
+          badgeClass: styles.badgePurple,
+          label: 'Returned to Warehouse',
+          title: 'Parcel returned to our warehouse.',
+          subtitle: cancellationMessage || 'Our warehouse has received the returned parcel.',
+        };
       case 'CONFIRMED':
       case 'PROCESSING':
       case 'PACKED':
@@ -832,9 +811,24 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
         return {
           icon: <Package size={16} strokeWidth={2.5} />,
           badgeClass: styles.badgeAmber,
-          label: status === 'CONFIRMED' ? 'Confirmed' : status === 'PROCESSING' ? 'Processing' : 'Placed',
-          title: 'Your order is confirmed & in progress.',
-          subtitle: `Order placed on ${formattedDate} • We are preparing your items.`,
+          label:
+            cancellationState === 'PENDING_COURIER_CANCEL'
+              ? 'Cancelling'
+              : status === 'CONFIRMED'
+                ? 'Confirmed'
+                : status === 'PROCESSING'
+                  ? 'Processing'
+                  : status === 'PACKED'
+                    ? 'Packed'
+                    : 'Placed',
+          title:
+            cancellationState === 'PENDING_COURIER_CANCEL'
+              ? 'Cancellation is being processed.'
+              : 'Your order is confirmed & in progress.',
+          subtitle:
+            cancellationState === 'PENDING_COURIER_CANCEL'
+              ? cancellationMessage || 'We are confirming cancellation with the courier.'
+              : `Order placed on ${formattedDate} • We are preparing your items.`,
         };
     }
   };
@@ -934,19 +928,16 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
               <button
                 type="button"
                 className={styles.topBtnDanger}
-                onClick={() => {
-                  setCancelError(null);
-                  setShowCancelModal(true);
-                }}
-                aria-label="Cancel this order"
+                onClick={() => setShowCancelModal(true)}
+                aria-label={cancellationMode === 'START_CANCELLATION' ? 'Start cancellation for this order' : 'Cancel this order'}
               >
                 <XCircle size={15} />
-                <span>Cancel Order</span>
+                <span>{cancellationMode === 'START_CANCELLATION' ? 'Start Cancellation' : 'Cancel Order'}</span>
               </button>
             )}
 
             {/* Why cancelling is unavailable, in the backend's own words. */}
-            {!cancellable && cancellationBlockedReason && !isCancelled && (
+            {!cancellable && cancellationBlockedReason && !isCancelled && !cancellationState && (
               <span className={styles.topBtnNote} title={cancellationBlockedReason}>
                 {cancellationBlockedReason}
               </span>
@@ -1008,6 +999,41 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
             <p className={styles.heroSubtitle}>{statusConfig.subtitle}</p>
           </div>
         </section>
+
+        {/* CANCELLATION STATUS / REFUND BANNER */}
+        {(cancellationState === 'PENDING_COURIER_CANCEL' ||
+          cancellationState === 'CANCELLATION_STARTED' ||
+          cancellationState === 'CLOSED_DELIVERED' ||
+          isOutForDelivery) && (
+          <section
+            style={{
+              background: cancellationState === 'CLOSED_DELIVERED' ? '#F0FDF4' : '#FFFBEB',
+              border: `1px solid ${cancellationState === 'CLOSED_DELIVERED' ? '#BBF7D0' : '#FDE68A'}`,
+              borderRadius: '16px',
+              padding: '14px 18px',
+              marginBottom: '16px',
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '12px',
+              color: cancellationState === 'CLOSED_DELIVERED' ? '#166534' : '#92400E',
+            }}
+            role="status"
+          >
+            <AlertCircle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div style={{ fontSize: '0.9rem', lineHeight: 1.5 }}>
+              <strong style={{ display: 'block', marginBottom: 2 }}>
+                {cancellationState === 'PENDING_COURIER_CANCEL'
+                  ? 'Cancellation in progress'
+                  : cancellationState === 'CANCELLATION_STARTED'
+                    ? 'Cancellation started'
+                    : cancellationState === 'CLOSED_DELIVERED'
+                      ? 'Cancellation closed — order delivered'
+                      : 'Out for delivery'}
+              </strong>
+              <span>{cancellationMessage || cancellationBlockedReason}</span>
+            </div>
+          </section>
+        )}
 
         {/* 2. ORDERED ITEMS CARD */}
         <section className={styles.sectionCard}>
@@ -1562,94 +1588,15 @@ export default function OrderDetailsPage({ params }: { params: Promise<{ id: str
       </div>
 
       {/* CANCEL ORDER MODAL */}
-      {showCancelModal && (
-        <div className={styles.modalOverlay} onClick={() => setShowCancelModal(false)}>
-          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.modalHead}>
-              <div className={styles.modalTitleGroup}>
-                <div className={styles.modalDangerIcon}>
-                  <AlertCircle size={20} />
-                </div>
-                <div>
-                  <h3 className={styles.modalTitle}>Cancel Order #{fullOrderNumber}</h3>
-                  <p className={styles.modalSubtitle}>Are you sure you want to cancel this order?</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.modalCloseBtn}
-                onClick={() => setShowCancelModal(false)}
-                aria-label="Close modal"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className={styles.modalBody}>
-              <label className={styles.modalLabel}>Please select a cancellation reason:</label>
-              <select
-                value={cancelReason}
-                onChange={(e) => {
-                  setCancelReason(e.target.value);
-                  setCancelError(null);
-                }}
-                className={styles.modalSelect}
-              >
-                {cancellationReasons.map((option) => (
-                  <option key={option.code} value={option.code}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-
-              {noteRequired && (
-                <textarea
-                  placeholder="Please specify your reason in detail..."
-                  value={cancelReasonOther}
-                  onChange={(e) => {
-                    setCancelReasonOther(e.target.value.slice(0, MAX_REASON_NOTE_LENGTH));
-                    setCancelError(null);
-                  }}
-                  maxLength={MAX_REASON_NOTE_LENGTH}
-                  className={styles.modalTextarea}
-                />
-              )}
-
-              {cancelError && (
-                <p className={styles.modalSubtitle} role="alert">
-                  {cancelError}
-                </p>
-              )}
-            </div>
-
-            <div className={styles.modalFoot}>
-              <button
-                type="button"
-                className={styles.modalBtnKeep}
-                onClick={() => setShowCancelModal(false)}
-                disabled={isCancelling}
-              >
-                Keep Order
-              </button>
-              <button
-                type="button"
-                className={styles.modalBtnConfirm}
-                onClick={handleConfirmCancel}
-                disabled={isCancelling || !cancelReason}
-              >
-                {isCancelling ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    <span>Cancelling…</span>
-                  </>
-                ) : (
-                  <span>Confirm Cancel</span>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CancelOrderModal
+        isOpen={showCancelModal}
+        order={order}
+        orderId={orderId}
+        orderNumber={fullOrderNumber}
+        reasons={cancellationReasons}
+        onClose={() => setShowCancelModal(false)}
+        onCompleted={handleCancelCompleted}
+      />
     </div>
   );
 }

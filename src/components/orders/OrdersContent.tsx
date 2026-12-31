@@ -16,24 +16,31 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { orderService } from '@/services/orderService';
 import { getUserFriendlyErrorMessage } from '@/lib/errors';
+import CancelOrderModal from '@/components/orders/CancelOrderModal';
+import {
+  CancellationReasonOption,
+  getCancellationBlockedReason,
+  getCancellationMessage,
+  isOrderCancellable,
+  normalizeCancellationReasons,
+} from '@/lib/cancellation';
 
 export interface OrdersContentProps {
   showBackToAccount?: boolean;
 }
 
-function formatOrderStatus(statusStr: string): string {
+function formatOrderStatus(statusStr: string, cancellationState?: string | null): string {
   const upper = (statusStr || '').toUpperCase();
+  const cState = (cancellationState || '').toUpperCase();
   if (upper === 'DELIVERED') return 'Delivered';
   if (upper === 'CANCELLED') return 'Cancelled';
+  if (cState === 'PENDING_COURIER_CANCEL') return 'Cancelling';
+  if (cState === 'CANCELLATION_STARTED') return 'Cancellation Started';
+  if (upper === 'RTO_INITIATED' || upper === 'RTO_IN_TRANSIT' || upper === 'RTO_DELIVERED') return 'Returned';
   if (upper.includes('RETURN')) return 'Returned';
   if (['SHIPPED', 'OUT_FOR_DELIVERY'].includes(upper)) return 'Shipped';
   if (['PLACED', 'PENDING', 'CONFIRMED', 'PROCESSING', 'PACKED'].includes(upper)) return 'Processing';
   return statusStr ? statusStr.charAt(0).toUpperCase() + statusStr.slice(1).toLowerCase() : 'Processing';
-}
-
-function isCancellable(statusStr: string): boolean {
-  const upper = (statusStr || '').toUpperCase();
-  return ['PLACED', 'PENDING', 'CONFIRMED', 'PROCESSING'].includes(upper);
 }
 
 function formatDate(dateStr?: string): string {
@@ -58,11 +65,9 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
   const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Cancel Modal state
+  // Cancel Modal state (uses backend-supplied cancellable flag & reason catalog)
   const [cancelModalOrder, setCancelModalOrder] = useState<any | null>(null);
-  const [cancelReason, setCancelReason] = useState<string>('changed_mind');
-  const [cancelReasonOther, setCancelReasonOther] = useState<string>('');
-  const [cancelling, setCancelling] = useState(false);
+  const [cancellationReasons, setCancellationReasons] = useState<CancellationReasonOption[]>([]);
 
   const toggleExpanded = (id: string) => {
     const next = new Set(expandedOrders);
@@ -83,10 +88,12 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
     try {
       const res = await orderService.getOrders();
       if (res && Array.isArray(res.orders) && res.orders.length > 0) {
+        setCancellationReasons(normalizeCancellationReasons(res.cancellationReasons));
         const formatted = res.orders.map((o: any) => {
           const rawStatus = (o.orderStatus || o.status || 'PLACED').toUpperCase();
-          const displayStatus = formatOrderStatus(rawStatus);
+          const displayStatus = formatOrderStatus(rawStatus, o.cancellationState);
           return {
+            ...o,
             id: o.orderNumber || o.id,
             rawId: o.id,
             rawStatus: rawStatus,
@@ -160,30 +167,12 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
     }
   };
 
-  const handleConfirmCancel = async () => {
-    if (!cancelModalOrder) return;
-    setCancelling(true);
-    try {
-      const res = await orderService.cancelOrder(
-        cancelModalOrder.rawId,
-        cancelReason,
-        cancelReason === 'other' ? cancelReasonOther : undefined
-      );
-      if (res && res.success) {
-        showToast(`Order #${cancelModalOrder.id} has been cancelled.`, 'success');
-        setCancelModalOrder(null);
-        setCancelReason('changed_mind');
-        setCancelReasonOther('');
-        await fetchUserOrders();
-      } else {
-        showToast(getUserFriendlyErrorMessage(res?.message, 'Failed to cancel order.'), 'error');
-      }
-    } catch (err: any) {
-      console.error('Cancel order failed:', err);
-      showToast(getUserFriendlyErrorMessage(err, 'Failed to cancel order.'), 'error');
-    } finally {
-      setCancelling(false);
-    }
+  const handleCancelCompleted = async (result: {
+    message: string;
+    tone: 'success' | 'info' | 'error';
+  }) => {
+    showToast(result.message, result.tone === 'error' ? 'error' : 'success');
+    await fetchUserOrders();
   };
 
   const statuses = ['All', 'Processing', 'Shipped', 'Delivered', 'Cancelled', 'Returned'];
@@ -341,9 +330,10 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
         ) : filteredOrders.length > 0 ? (
           <div className={styles.ordersList}>
             {filteredOrders.map((order) => {
-              const cancellable = isCancellable(order.rawStatus);
+              const cancellable = isOrderCancellable(order);
+              const cancelNote = getCancellationMessage(order) || (!cancellable ? getCancellationBlockedReason(order) : null);
               const isDelivered = order.status === 'Delivered';
-              const isOngoing = ['Processing', 'Shipped'].includes(order.status);
+              const isOngoing = ['Processing', 'Shipped', 'Cancelling', 'Cancellation Started'].includes(order.status);
 
               return (
                 <div key={order.id} className={styles.orderCard}>
@@ -425,6 +415,28 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                     ))}
                   </div>
 
+                  {/* Server cancellation / OFD message */}
+                  {cancelNote && order.rawStatus !== 'DELIVERED' && order.rawStatus !== 'CANCELLED' && (
+                    <div
+                      style={{
+                        margin: '0 0 12px',
+                        padding: '10px 12px',
+                        borderRadius: '10px',
+                        background: '#FFFBEB',
+                        border: '1px solid #FDE68A',
+                        color: '#92400E',
+                        fontSize: '0.82rem',
+                        lineHeight: 1.45,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px',
+                      }}
+                    >
+                      <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+                      <span>{cancelNote}</span>
+                    </div>
+                  )}
+
                   {/* Card Footer: Amount & Action Buttons */}
                   <div className={styles.orderCardFooterRow}>
                     <div className={styles.orderTotalCol}>
@@ -467,7 +479,7 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                         </Link>
                       )}
 
-                      {/* Cancel Button (for placed / processing orders) */}
+                      {/* Cancel Button — strictly driven by server cancellable flag */}
                       {cancellable && (
                         <Button
                           variant="secondary"
@@ -476,7 +488,7 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
                           onClick={() => setCancelModalOrder(order)}
                           style={{ color: '#DC2626', borderColor: '#FCA5A5' }}
                         >
-                          Cancel
+                          {order.cancellationMode === 'START_CANCELLATION' ? 'Start Cancel' : 'Cancel'}
                         </Button>
                       )}
 
@@ -570,153 +582,15 @@ export default function OrdersContent({ showBackToAccount = true }: OrdersConten
       )}
 
       {/* Cancel Order Confirmation Modal */}
-      {cancelModalOrder && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(26, 22, 18, 0.65)',
-            backdropFilter: 'blur(4px)',
-            zIndex: 10000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
-          }}
-          onClick={() => setCancelModalOrder(null)}
-        >
-          <div
-            style={{
-              background: '#FFFFFF',
-              borderRadius: '20px',
-              maxWidth: '480px',
-              width: '100%',
-              padding: '24px',
-              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.25)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  width: '38px',
-                  height: '38px',
-                  borderRadius: '50%',
-                  background: '#FEE2E2',
-                  color: '#DC2626',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  <AlertCircle size={20} />
-                </div>
-                <div>
-                  <h3 style={{ fontSize: '1.15rem', fontWeight: 700, margin: 0, color: '#1A1612' }}>
-                    Cancel Order #{cancelModalOrder.id}
-                  </h3>
-                  <p style={{ fontSize: '0.8rem', color: '#78746D', margin: 0 }}>
-                    Are you sure you want to cancel this order?
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCancelModalOrder(null)}
-                style={{
-                  background: '#F5F2EC',
-                  border: 'none',
-                  borderRadius: '50%',
-                  width: '30px',
-                  height: '30px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  cursor: 'pointer',
-                }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 600, color: '#333' }}>
-                Please select a reason:
-              </label>
-              <select
-                value={cancelReason}
-                onChange={(e) => setCancelReason(e.target.value)}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: '10px',
-                  border: '1px solid #D6D1C7',
-                  fontSize: '0.9rem',
-                  outline: 'none',
-                  background: '#FAF7F2',
-                }}
-              >
-                <option value="changed_mind">Changed my mind</option>
-                <option value="ordered_by_mistake">Ordered by mistake</option>
-                <option value="found_cheaper">Found cheaper elsewhere</option>
-                <option value="other">Other reason</option>
-              </select>
-
-              {cancelReason === 'other' && (
-                <textarea
-                  placeholder="Please specify your reason..."
-                  value={cancelReasonOther}
-                  onChange={(e) => setCancelReasonOther(e.target.value)}
-                  maxLength={200}
-                  style={{
-                    marginTop: '6px',
-                    padding: '10px 14px',
-                    borderRadius: '10px',
-                    border: '1px solid #D6D1C7',
-                    fontSize: '0.85rem',
-                    outline: 'none',
-                    minHeight: '70px',
-                    resize: 'none',
-                  }}
-                />
-              )}
-            </div>
-
-            <div style={{
-              display: 'flex',
-              gap: '12px',
-              justifyContent: 'flex-end',
-              marginTop: '8px',
-            }}>
-              <Button
-                variant="secondary"
-                onClick={() => setCancelModalOrder(null)}
-                disabled={cancelling}
-              >
-                Keep Order
-              </Button>
-              <Button
-                variant="primary"
-                onClick={handleConfirmCancel}
-                disabled={cancelling}
-                style={{ background: '#DC2626', borderColor: '#DC2626' }}
-              >
-                {cancelling ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" /> Cancelling...
-                  </>
-                ) : (
-                  'Confirm Cancel'
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <CancelOrderModal
+        isOpen={Boolean(cancelModalOrder)}
+        order={cancelModalOrder}
+        orderId={cancelModalOrder?.rawId || ''}
+        orderNumber={cancelModalOrder?.id}
+        reasons={cancellationReasons}
+        onClose={() => setCancelModalOrder(null)}
+        onCompleted={handleCancelCompleted}
+      />
     </>
   );
 }
