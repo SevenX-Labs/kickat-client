@@ -46,9 +46,6 @@ const ibmPlexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "KickAt",
   description: "KickAt Ecommerce Platform",
-  icons: {
-    icon: "/logo.png",
-  },
 };
 
 export default function RootLayout({
