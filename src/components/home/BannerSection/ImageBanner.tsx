@@ -9,9 +9,10 @@ import styles from './BannerSection.module.css';
 interface ImageBannerProps {
   banner: PublicBanner;
   onBroken: (id: string) => void;
+  isFirst?: boolean;
 }
 
-export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
+export default function ImageBanner({ banner, onBroken, isFirst = false }: ImageBannerProps) {
   const desktopSrc = banner.imageUrl || banner.mobileImageUrl;
   const mobileSrc = banner.mobileImageUrl || desktopSrc;
   if (!desktopSrc) return null;
@@ -60,8 +61,9 @@ export default function ImageBanner({ banner, onBroken }: ImageBannerProps) {
           alt={alt}
           width={1920}
           height={640}
-          loading="lazy"
-          decoding="async"
+          loading={isFirst ? 'eager' : 'lazy'}
+          fetchPriority={isFirst ? 'high' : 'auto'}
+          decoding={isFirst ? 'sync' : 'async'}
           className={styles.bannerImg}
           onError={() => onBroken(banner.id)}
         />

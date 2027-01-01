@@ -17,18 +17,23 @@ import {
   loadCategory,
   loadCategoryProducts,
   loadCategoryTree,
+  loadHomeBanners,
   loadProductRow,
   loadRelatedProducts,
 } from './publicApi';
 
 export async function homeData(): Promise<PageDataEntry[]> {
   const rows = Object.keys(PRODUCT_ROWS) as (keyof typeof PRODUCT_ROWS)[];
-  return Promise.all(
-    rows.map(async (row): Promise<PageDataEntry> => [
-      [GUEST_KEY, ...productKeys.row(row, HOME_ROW_LIMIT)],
-      await loadProductRow(row, HOME_ROW_LIMIT),
-    ]),
-  );
+  const [rowEntries, banners] = await Promise.all([
+    Promise.all(
+      rows.map(async (row): Promise<PageDataEntry> => [
+        [GUEST_KEY, ...productKeys.row(row, HOME_ROW_LIMIT)],
+        await loadProductRow(row, HOME_ROW_LIMIT),
+      ]),
+    ),
+    loadHomeBanners(),
+  ]);
+  return [...rowEntries, [publicKeys.homeBanners, banners]];
 }
 
 /** Null if there is no such category. Its products are shown only if it has no subcategories. */

@@ -9,6 +9,7 @@ import styles from './BannerSection.module.css';
 
 interface CouponTicketBannerProps {
   banner: PublicBanner;
+  isFirst?: boolean;
 }
 
 function buildOfferSummary(coupon: NonNullable<PublicBanner['coupon']>): string | null {
@@ -61,7 +62,7 @@ function GiftPawIllustration() {
   );
 }
 
-export default function CouponTicketBanner({ banner }: CouponTicketBannerProps) {
+export default function CouponTicketBanner({ banner, isFirst = false }: CouponTicketBannerProps) {
   const [copied, setCopied] = useState(false);
   const [imgStage, setImgStage] = useState<'CUSTOM' | 'PET' | 'SVG'>(
     banner.imageUrl ? 'CUSTOM' : 'PET',
@@ -166,8 +167,9 @@ export default function CouponTicketBanner({ banner }: CouponTicketBannerProps) 
               alt={banner.imageAlt || banner.heading || coupon.title}
               width={320}
               height={320}
-              loading="lazy"
-              decoding="async"
+              loading={isFirst ? 'eager' : 'lazy'}
+              fetchPriority={isFirst ? 'high' : 'auto'}
+              decoding={isFirst ? 'sync' : 'async'}
               className={styles.petImage}
               onError={() =>
                 setImgStage((prev) => (prev === 'CUSTOM' ? 'PET' : 'SVG'))

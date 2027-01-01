@@ -8,6 +8,7 @@ import { findCategory, listRelatedProducts, slugsToTry } from '@/lib/productList
 import type { BlogPost, BlogsResponse } from '@/types/blog';
 import type { Category, CategoryProductsResponse } from '@/types/category';
 import type { BackendProduct, BackendProductVariant } from '@/types/product';
+import type { HomeBannersResponse, PublicBanner } from '@/services/bannersService';
 
 /**
  * Loads data for the ready-made pages, always as a guest: no cookies and no login.
@@ -147,6 +148,12 @@ export const PRODUCT_ROWS = {
 export async function loadProductRow(row: keyof typeof PRODUCT_ROWS, limit: number): Promise<BackendProduct[]> {
   const res = await loadExisting<{ products: BackendProduct[] }>(`${PRODUCT_ROWS[row]}limit=${limit}`, ['home']);
   return res.products.map(toCardProduct);
+}
+
+/** Public, non-personal homepage banners rendered directly into the initial HTML. */
+export async function loadHomeBanners(): Promise<PublicBanner[]> {
+  const res = await load<HomeBannersResponse>('/home/banners', ['home']);
+  return Array.isArray(res?.banners) ? res.banners : [];
 }
 
 const PRODUCTS_PER_REQUEST = 50;

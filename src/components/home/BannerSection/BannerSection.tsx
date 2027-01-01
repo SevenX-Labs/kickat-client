@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useHomeBanners } from '@/hooks/queries';
 import {
   bannersService,
   isBannerInDateWindow,
-  PublicBanner,
 } from '@/services/bannersService';
 import CouponTicketBanner from './CouponTicketBanner';
 import ImageBanner from './ImageBanner';
@@ -16,7 +16,7 @@ const AUTO_SLIDE_MS = 3000;
 
 export function BannerSection() {
   const { isAuthenticated } = useAuth();
-  const [rawBanners, setRawBanners] = useState<PublicBanner[]>([]);
+  const { data: rawBanners = [] } = useHomeBanners();
   const [brokenIds, setBrokenIds] = useState<Set<string>>(() => new Set());
   const [firstOrderEligible, setFirstOrderEligible] = useState<boolean>(true);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -43,22 +43,6 @@ export function BannerSection() {
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    bannersService
-      .getPublicBanners()
-      .then((res) => {
-        if (!active) return;
-        setRawBanners(Array.isArray(res?.banners) ? res.banners : []);
-      })
-      .catch(() => {
-        if (active) setRawBanners([]);
-      });
-    return () => {
-      active = false;
-    };
   }, []);
 
   // Personal eligibility check strictly client-side (no-store) so cached homepage stays non-personal.
@@ -211,9 +195,9 @@ export function BannerSection() {
                   }`}
                 >
                   {isCoupon ? (
-                    <CouponTicketBanner banner={banner} />
+                    <CouponTicketBanner banner={banner} isFirst={idx === 0} />
                   ) : (
-                    <ImageBanner banner={banner} onBroken={handleBroken} />
+                    <ImageBanner banner={banner} onBroken={handleBroken} isFirst={idx === 0} />
                   )}
                 </div>
               );

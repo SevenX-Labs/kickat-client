@@ -13,6 +13,7 @@ import {
   type ProductListQuery,
 } from '@/lib/productLists';
 import { LISTING_QUERY, productKeys, publicKeys } from '@/lib/queryKeys';
+import { bannersService, type PublicBanner } from '@/services/bannersService';
 import { blogService } from '@/services/blogService';
 import { categoryService } from '@/services/categoryService';
 import { productService } from '@/services/productService';
@@ -330,6 +331,17 @@ export function useProductReviews(productId: string) {
 }
 
 // ── The same for everyone ──
+
+export function useHomeBanners() {
+  return useQuery<PublicBanner[]>({
+    queryKey: publicKeys.homeBanners,
+    staleTime: PAGE_DATA_FRESH_MS,
+    queryFn: async () => {
+      const res = await bannersService.getPublicBanners();
+      return Array.isArray(res?.banners) ? res.banners : [];
+    },
+  });
+}
 
 export function useCategories() {
   return useQuery<Category[]>({

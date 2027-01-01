@@ -19,6 +19,7 @@ export const publicKeys = {
   catalog: [PUBLIC_KEY, 'catalog'] as const,
   categoryTree: [PUBLIC_KEY, 'category-tree'] as const,
   category: (slug: string) => [PUBLIC_KEY, 'category', slug] as const,
+  homeBanners: [PUBLIC_KEY, 'home-banners'] as const,
   blogs: (query: BlogsQuery) => [PUBLIC_KEY, 'blogs', query] as const,
   blogCategories: [PUBLIC_KEY, 'blog-categories'] as const,
 };
